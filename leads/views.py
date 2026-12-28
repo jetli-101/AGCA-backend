@@ -341,3 +341,82 @@ class CompanyViewSet(viewsets.ModelViewSet):
         })
 
 
+class ClientViewSet(viewsets.ModelViewSet):
+    queryset = Client.objects.select_related('company', 'account_manager', 'created_by', 'updated_by')
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'update', 'partial_update'):
+            return ClientCreateUpdateSerializer
+        if self.action == 'retrieve':
+            return ClientDetailSerializer
+        return ClientListSerializer
+
+    def perform_create(self, serializer):
+        client = serializer.save(created_by=self.request.user, updated_by=self.request.user)
+        client.company.is_client = True
+        client.company.save()
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='Client',
+            entity_id=str(client.id), description=f'Created client: {client.company.name}',
+            request=self.request,
+        )
+
+    def perform_update(self, serializer):
+        client = serializer.save(updated_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='update', entity_name='Client',
+            entity_id=str(client.id), description=f'Updated client: {client.company.name}',
+            request=self.request,
+        )
+
+    def perform_destroy(self, instance):
+        instance.company.is_client = False
+        instance.company.save()
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='Client',
+            entity_id=str(instance.id), description=f'Deleted client: {instance.company.name}',
+            request=self.request,
+        )
+        instance.delete()
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        clients = Client.objects.all()
+        total = clients.count()
+        active = clients.filter(status='active').count()
+        onboarding = clients.filter(status='onboarding').count()
+        at_risk = clients.filter(status='at_risk').count()
+        churned = clients.filter(status='churned').count()
+        total_contract = float(clients.aggregate(v=Sum('contract_value'))['v'] or 0)
+        avg_health = float(clients.aggregate(v=Avg('health_score'))['v'] or 0)
+
+        by_tier = list(
+            clients.values('tier')
+            .annotate(count=Count('id'), total=Sum('contract_value'))
+            .order_by('tier')
+        )
+        by_status = list(
+            clients.values('status')
+            .annotate(count=Count('id'))
+            .order_by('status')
+        )
+
+        expiring_soon = clients.filter(
+            contract_end__isnull=False,
+            contract_end__lte=timezone.now().date() + timedelta(days=90),
+            contract_end__gte=timezone.now().date(),
+        ).count()
+
+        return Response({
+            'total': total,
+            'active': active,
+            'onboarding': onboarding,
+            'at_risk': at_risk,
+            'churned': churned,
+            'total_contract_value': total_contract,
+            'avg_health_score': round(avg_health, 1),
+            'expiring_soon': expiring_soon,
+            'by_tier': [{'tier': t['tier'], 'count': t['count'], 'total': float(t['total'] or 0)} for t in by_tier],
+            'by_status': [{'status': s['status'], 'count': s['count']} for s in by_status],
+        })
