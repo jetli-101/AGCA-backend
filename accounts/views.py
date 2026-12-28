@@ -346,3 +346,52 @@ def get_user_authorizations(request):
     return Response({'success': True, 'data': serializer.data})
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_all_system_authorizations(request):
+    role_id = request.query_params.get('role_id')
+    if not role_id:
+        authorizations = ModuleRoleAuthorization.objects.all()
+        serializer = ModuleRoleAuthorizationSerializer(authorizations, many=True)
+        return Response({'success': True, 'data': serializer.data})
+
+    auths = ModuleRoleAuthorization.objects.filter(role_id=role_id)
+    auth_map = {a.subject: a for a in auths}
+
+    modules = Module.objects.filter(is_active=True).order_by('order_no')
+
+    def build_node(mod):
+        auth = auth_map.get(mod.text_id)
+        return {
+            'id': str(mod.id),
+            'name': mod.name,
+            'text_id': mod.text_id,
+            'parent_id': str(mod.parent_id) if mod.parent_id else None,
+            'order_no': mod.order_no,
+            'is_active': mod.is_active,
+            'is_granted': auth.is_granted if auth else False,
+            'scopes': auth.scopes if auth else [],
+            'actions': '',
+            'children': [],
+        }
+
+    node_map = {}
+    for mod in modules:
+        node_map[mod.text_id] = (build_node(mod), mod.parent_id)
+
+    tree = []
+    parent_id_to_text_id = {str(mod.id): mod.text_id for mod in modules}
+
+    for text_id, (node, parent_id) in node_map.items():
+        if parent_id is None:
+            tree.append(node)
+        else:
+            parent_text_id = parent_id_to_text_id.get(str(parent_id))
+            if parent_text_id and parent_text_id in node_map:
+                node_map[parent_text_id][0]['children'].append(node)
+            else:
+                tree.append(node)
+
+    return Response({'success': True, 'data': tree})
+
+
