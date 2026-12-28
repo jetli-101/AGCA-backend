@@ -262,3 +262,58 @@ class ProposalViewSet(viewsets.ModelViewSet):
         )
         return Response(ProposalListSerializer(proposal).data)
 
+    @action(detail=True, methods=['post'])
+    def send(self, request, pk=None):
+        proposal = self.get_object()
+        proposal.status = 'sent'
+        proposal.sent_at = timezone.now()
+        proposal.save()
+        return Response(ProposalListSerializer(proposal).data)
+
+    @action(detail=True, methods=['post'])
+    def mark_accepted(self, request, pk=None):
+        proposal = self.get_object()
+        proposal.status = 'accepted'
+        proposal.accepted_at = timezone.now()
+        proposal.save()
+        return Response(ProposalListSerializer(proposal).data)
+
+    @action(detail=True, methods=['post'])
+    def mark_rejected(self, request, pk=None):
+        proposal = self.get_object()
+        proposal.status = 'rejected'
+        proposal.rejected_at = timezone.now()
+        proposal.save()
+        return Response(ProposalListSerializer(proposal).data)
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        proposals = Proposal.objects.all()
+        total = proposals.count()
+        draft = proposals.filter(status='draft').count()
+        pending = proposals.filter(status='pending_review').count()
+        approved = proposals.filter(status='approved').count()
+        sent = proposals.filter(status='sent').count()
+        accepted = proposals.filter(status='accepted').count()
+        rejected = proposals.filter(status='rejected').count()
+        total_value = float(proposals.filter(estimated_value__isnull=False).aggregate(v=Sum('estimated_value'))['v'] or 0)
+        accepted_value = float(proposals.filter(status='accepted', estimated_value__isnull=False).aggregate(v=Sum('estimated_value'))['v'] or 0)
+
+        by_type = list(
+            proposals.values('proposal_type')
+            .annotate(count=Count('id'))
+            .order_by('proposal_type')
+        )
+
+        return Response({
+            'total': total,
+            'draft': draft,
+            'pending_review': pending,
+            'approved': approved,
+            'sent': sent,
+            'accepted': accepted,
+            'rejected': rejected,
+            'total_value': total_value,
+            'accepted_value': accepted_value,
+            'by_type': [{'type': t['proposal_type'], 'count': t['count']} for t in by_type],
+        })
