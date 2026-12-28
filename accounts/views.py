@@ -233,3 +233,53 @@ class UserViewSet(viewsets.ModelViewSet):
         })
 
 
+# --- Roles ---
+
+class RoleViewSet(viewsets.ModelViewSet):
+    queryset = Role.objects.all()
+    permission_classes = [IsAuthenticated]
+    search_fields = ['name', 'text_id']
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return RoleDetailSerializer
+        return RoleSerializer
+
+    def perform_create(self, serializer):
+        role = serializer.save(created_by=self.request.user)
+        AuditLog.log(user=self.request.user, action_type='create', entity_name='Role',
+                     entity_id=role.id, description=f'Created role: {role.name}', request=self.request)
+
+    def perform_update(self, serializer):
+        role = serializer.save(updated_by=self.request.user)
+        AuditLog.log(user=self.request.user, action_type='update', entity_name='Role',
+                     entity_id=role.id, description=f'Updated role: {role.name}', request=self.request)
+
+    def perform_destroy(self, instance):
+        AuditLog.log(user=self.request.user, action_type='delete', entity_name='Role',
+                     entity_id=instance.id, description=f'Deleted role: {instance.name}', request=self.request)
+        instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def add_member(self, request, pk=None):
+        role = self.get_object()
+        user_id = request.data.get('user_id')
+        if not user_id:
+            return Response({'error': 'user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        UserRole.objects.get_or_create(user_id=user_id, role=role)
+        AuditLog.log(user=request.user, action_type='role_change', entity_name='Role',
+                     entity_id=role.id, description=f'Added member to role: {role.name}', request=request)
+        return Response({'success': True, 'message': 'Member added', 'data': RoleDetailSerializer(role).data})
+
+    @action(detail=True, methods=['post'])
+    def remove_member(self, request, pk=None):
+        role = self.get_object()
+        user_id = request.data.get('user_id')
+        UserRole.objects.filter(user_id=user_id, role=role).delete()
+        AuditLog.log(user=request.user, action_type='role_change', entity_name='Role',
+                     entity_id=role.id, description=f'Removed member from role: {role.name}', request=request)
+        return Response({'success': True, 'message': 'Member removed', 'data': RoleDetailSerializer(role).data})
+
+
+# --- Modules ---
+
