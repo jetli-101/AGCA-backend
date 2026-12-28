@@ -150,3 +150,67 @@ class FollowUp(UUIDModel):
         return f"{self.follow_up_type}: {self.subject}"
 
 
+class Proposal(UUIDModel):
+    STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('pending_review', 'Pending Review'),
+        ('approved', 'Approved'),
+        ('sent', 'Sent'),
+        ('accepted', 'Accepted'),
+        ('rejected', 'Rejected'),
+        ('expired', 'Expired'),
+    ]
+    TYPE_CHOICES = [
+        ('software_development', 'Software Development'),
+        ('website_development', 'Website Development'),
+        ('mobile_application', 'Mobile Application'),
+        ('ecommerce_platform', 'E-Commerce Platform'),
+        ('saas_product', 'SaaS Product'),
+        ('ai_integration', 'AI Integration'),
+        ('business_automation', 'Business Automation'),
+        ('digital_transformation', 'Digital Transformation'),
+        ('consulting', 'Consulting'),
+        ('other', 'Other'),
+    ]
+
+    title = models.CharField(max_length=500)
+    lead = models.ForeignKey(Lead, null=True, blank=True, on_delete=models.SET_NULL, related_name='proposals')
+    company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.SET_NULL, related_name='proposals')
+    client = models.ForeignKey(Client, null=True, blank=True, on_delete=models.SET_NULL, related_name='proposals')
+
+    proposal_type = models.CharField(max_length=30, choices=TYPE_CHOICES, default='software_development')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+
+    client_background = models.TextField(blank=True, default='')
+    business_problem = models.TextField(blank=True, default='')
+    proposed_solution = models.TextField(blank=True, default='')
+    recommended_technology = models.TextField(blank=True, default='')
+    functional_requirements = models.TextField(blank=True, default='')
+    key_features = models.TextField(blank=True, default='')
+    implementation_phases = models.TextField(blank=True, default='')
+    business_benefits = models.TextField(blank=True, default='')
+    complexity = models.CharField(max_length=20, choices=[('low', 'Low'), ('medium', 'Medium'), ('high', 'High'), ('enterprise', 'Enterprise')], default='medium')
+    estimated_timeline = models.CharField(max_length=100, blank=True, default='')
+    estimated_value = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=10, default='USD')
+    assumptions = models.TextField(blank=True, default='')
+    notes = models.TextField(blank=True, default='')
+
+    sent_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    rejected_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateField(null=True, blank=True)
+
+    generated_by_agent = models.BooleanField(default=False)
+    approved_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='approved_proposals')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='proposals_created')
+    updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='proposals_updated')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'proposals'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
