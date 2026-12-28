@@ -160,3 +160,79 @@ class Lead(UUIDModel):
         return f"{self.first_name} {self.last_name}".strip()
 
 
+class Client(UUIDModel):
+    STATUS_CHOICES = [
+        ('active', 'Active'),
+        ('onboarding', 'Onboarding'),
+        ('at_risk', 'At Risk'),
+        ('churned', 'Churned'),
+        ('paused', 'Paused'),
+    ]
+
+    TIER_CHOICES = [
+        ('starter', 'Starter'),
+        ('professional', 'Professional'),
+        ('enterprise', 'Enterprise'),
+        ('strategic', 'Strategic'),
+    ]
+
+    company = models.OneToOneField(Company, on_delete=models.CASCADE, related_name='client_profile')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='onboarding')
+    tier = models.CharField(max_length=20, choices=TIER_CHOICES, default='professional')
+
+    contract_value = models.DecimalField(max_digits=15, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default='USD')
+    contract_start = models.DateField(null=True, blank=True)
+    contract_end = models.DateField(null=True, blank=True)
+    billing_cycle = models.CharField(max_length=20, default='monthly', blank=True)
+
+    primary_contact_name = models.CharField(max_length=255, blank=True, default='')
+    primary_contact_email = models.EmailField(blank=True, default='')
+    primary_contact_phone = models.CharField(max_length=30, blank=True, default='')
+
+    health_score = models.IntegerField(default=80)
+    last_interaction = models.DateTimeField(null=True, blank=True)
+    notes = models.TextField(blank=True, default='')
+
+    account_manager = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='managed_clients')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='clients_created')
+    updated_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='clients_updated')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'clients'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.company.name} ({self.status})"
+
+
+class LeadActivity(UUIDModel):
+    ACTIVITY_TYPES = [
+        ('note', 'Note'),
+        ('call', 'Call'),
+        ('email', 'Email'),
+        ('meeting', 'Meeting'),
+        ('task', 'Task'),
+        ('status_change', 'Status Change'),
+        ('score_change', 'Score Change'),
+        ('assignment', 'Assignment'),
+        ('linkedin', 'LinkedIn'),
+        ('system', 'System'),
+    ]
+
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name='activities')
+    activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES)
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default='')
+    metadata = models.JSONField(null=True, blank=True)
+    performed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='lead_activities')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'lead_activities'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"[{self.activity_type}] {self.title} - {self.lead}"
