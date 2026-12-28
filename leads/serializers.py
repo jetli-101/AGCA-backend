@@ -238,3 +238,78 @@ class LeadUpdateSerializer(serializers.ModelSerializer):
         return instance
 
 
+class ClientListSerializer(serializers.ModelSerializer):
+    company_name = serializers.CharField(source='company.name', read_only=True)
+    company_industry = serializers.CharField(source='company.industry', read_only=True)
+    company_country = serializers.CharField(source='company.country', read_only=True)
+    account_manager_name = serializers.SerializerMethodField()
+    lead_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Client
+        fields = [
+            'id', 'company', 'company_name', 'company_industry', 'company_country',
+            'status', 'tier', 'contract_value', 'currency',
+            'contract_start', 'contract_end', 'billing_cycle',
+            'primary_contact_name', 'primary_contact_email',
+            'health_score', 'last_interaction',
+            'account_manager', 'account_manager_name', 'lead_count',
+            'created_at', 'updated_at',
+        ]
+
+    def get_account_manager_name(self, obj):
+        return obj.account_manager.full_name if obj.account_manager else None
+
+    def get_lead_count(self, obj):
+        return obj.company.leads.count()
+
+
+class ClientDetailSerializer(ClientListSerializer):
+    company_detail = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    deals = serializers.SerializerMethodField()
+
+    class Meta(ClientListSerializer.Meta):
+        fields = ClientListSerializer.Meta.fields + [
+            'primary_contact_phone', 'notes',
+            'company_detail', 'created_by', 'created_by_name', 'deals',
+        ]
+
+    def get_company_detail(self, obj):
+        return {
+            'id': str(obj.company.id),
+            'name': obj.company.name,
+            'website': obj.company.website,
+            'industry': obj.company.industry,
+            'size': obj.company.size,
+            'phone': obj.company.phone,
+            'email': obj.company.email,
+            'city': obj.company.city,
+            'country': obj.company.country,
+            'annual_revenue': float(obj.company.annual_revenue) if obj.company.annual_revenue else None,
+        }
+
+    def get_created_by_name(self, obj):
+        return obj.created_by.full_name if obj.created_by else None
+
+    def get_deals(self, obj):
+        from pipeline.models import Deal
+        deals = Deal.objects.filter(company=obj.company).select_related('stage')[:10]
+        return [
+            {
+                'id': str(d.id), 'title': d.title, 'value': float(d.value),
+                'currency': d.currency, 'stage_name': d.stage.name,
+            }
+            for d in deals
+        ]
+
+
+class ClientCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Client
+        fields = [
+            'company', 'status', 'tier',
+            'contract_value', 'currency', 'contract_start', 'contract_end', 'billing_cycle',
+            'primary_contact_name', 'primary_contact_email', 'primary_contact_phone',
+            'health_score', 'notes', 'account_manager',
+        ]
