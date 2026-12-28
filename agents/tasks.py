@@ -68,3 +68,53 @@ def run_discovery_cycle():
     return {'task_id': str(task.id), 'market': market}
 
 
+@shared_task
+def run_website_analysis_cycle():
+    """AI Boss scheduled task: analyse websites of discovered businesses."""
+    from agents.models import AgentInstance, AgentTask
+
+    analyst = AgentInstance.objects.filter(
+        agent_type__name__icontains='website intelligence',
+        is_active=True,
+    ).first()
+
+    if not analyst:
+        return {'skipped': True}
+
+    task = AgentTask.objects.create(
+        agent=analyst,
+        title='Batch Website Analysis',
+        description='Analyse websites of recently discovered businesses',
+        task_type='analysis',
+        priority='medium',
+    )
+
+    run_agent_task.delay(str(task.id))
+    return {'task_id': str(task.id)}
+
+
+@shared_task
+def run_signal_detection_cycle():
+    """AI Boss scheduled task: detect buying signals."""
+    from agents.models import AgentInstance, AgentTask
+
+    detector = AgentInstance.objects.filter(
+        agent_type__name__icontains='signal',
+        is_active=True,
+    ).first()
+
+    if not detector:
+        return {'skipped': True}
+
+    task = AgentTask.objects.create(
+        agent=detector,
+        title='Buying Signal Detection',
+        description='Scan businesses for buying intent signals',
+        task_type='signal_detection',
+        priority='medium',
+    )
+
+    run_agent_task.delay(str(task.id))
+    return {'task_id': str(task.id)}
+
+
