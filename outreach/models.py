@@ -64,3 +64,49 @@ class Campaign(UUIDModel):
         return self.name
 
 
+class OutreachMessage(UUIDModel):
+    CHANNEL_CHOICES = [
+        ('email', 'Email'),
+        ('linkedin', 'LinkedIn'),
+        ('phone', 'Phone'),
+        ('sms', 'SMS'),
+    ]
+
+    STATUS_CHOICES = [
+        ('draft', 'Draft'),
+        ('queued', 'Queued'),
+        ('sent', 'Sent'),
+        ('delivered', 'Delivered'),
+        ('opened', 'Opened'),
+        ('replied', 'Replied'),
+        ('bounced', 'Bounced'),
+        ('failed', 'Failed'),
+    ]
+
+    campaign = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL, related_name='messages')
+    lead = models.ForeignKey(Lead, null=True, blank=True, on_delete=models.SET_NULL, related_name='outreach_messages')
+    company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.SET_NULL, related_name='outreach_messages')
+
+    channel = models.CharField(max_length=20, choices=CHANNEL_CHOICES, default='email')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+    subject = models.CharField(max_length=500, blank=True, default='')
+    body = models.TextField(blank=True, default='')
+    recipient_email = models.EmailField(blank=True, default='')
+    recipient_name = models.CharField(max_length=255, blank=True, default='')
+
+    sent_at = models.DateTimeField(null=True, blank=True)
+    opened_at = models.DateTimeField(null=True, blank=True)
+    replied_at = models.DateTimeField(null=True, blank=True)
+
+    sent_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='sent_messages')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'outreach_messages'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.channel}: {self.subject or 'No subject'} -> {self.recipient_name}"
+
+
