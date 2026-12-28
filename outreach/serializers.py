@@ -56,3 +56,57 @@ class CampaignDetailSerializer(CampaignListSerializer):
         return OutreachMessageListSerializer(obj.messages.all()[:50], many=True).data
 
 
+class CampaignCreateUpdateSerializer(serializers.ModelSerializer):
+    target_lead_ids = serializers.ListField(child=serializers.UUIDField(), required=False, write_only=True)
+
+    class Meta:
+        model = Campaign
+        fields = [
+            'name', 'description', 'campaign_type', 'status',
+            'template', 'scheduled_at', 'target_lead_ids',
+        ]
+
+    def create(self, validated_data):
+        lead_ids = validated_data.pop('target_lead_ids', [])
+        campaign = Campaign.objects.create(**validated_data)
+        if lead_ids:
+            campaign.target_leads.set(lead_ids)
+        return campaign
+
+    def update(self, instance, validated_data):
+        lead_ids = validated_data.pop('target_lead_ids', None)
+        for attr, val in validated_data.items():
+            setattr(instance, attr, val)
+        instance.save()
+        if lead_ids is not None:
+            instance.target_leads.set(lead_ids)
+        return instance
+
+
+class OutreachMessageListSerializer(serializers.ModelSerializer):
+    lead_name = serializers.SerializerMethodField()
+    company_name = serializers.SerializerMethodField()
+    campaign_name = serializers.CharField(source='campaign.name', read_only=True, default=None)
+    sent_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OutreachMessage
+        fields = [
+            'id', 'campaign', 'campaign_name',
+            'lead', 'lead_name', 'company', 'company_name',
+            'channel', 'status', 'subject', 'body',
+            'recipient_email', 'recipient_name',
+            'sent_at', 'opened_at', 'replied_at',
+            'sent_by', 'sent_by_name', 'created_at', 'updated_at',
+        ]
+
+    def get_lead_name(self, obj):
+        return obj.lead.full_name if obj.lead else None
+
+    def get_company_name(self, obj):
+        return obj.company.name if obj.company else None
+
+    def get_sent_by_name(self, obj):
+        return obj.sent_by.full_name if obj.sent_by else None
+
+
