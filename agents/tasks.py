@@ -118,3 +118,53 @@ def run_signal_detection_cycle():
     return {'task_id': str(task.id)}
 
 
+@shared_task
+def run_lead_qualification_cycle():
+    """AI Boss scheduled task: score and qualify new leads."""
+    from agents.models import AgentInstance, AgentTask
+
+    qualifier = AgentInstance.objects.filter(
+        agent_type__name__icontains='qualifier',
+        is_active=True,
+    ).first()
+
+    if not qualifier:
+        return {'skipped': True}
+
+    task = AgentTask.objects.create(
+        agent=qualifier,
+        title='Lead Qualification Batch',
+        description='Score and qualify unscored leads',
+        task_type='qualification',
+        priority='high',
+    )
+
+    run_agent_task.delay(str(task.id))
+    return {'task_id': str(task.id)}
+
+
+@shared_task
+def run_followup_cycle():
+    """AI Boss scheduled task: manage overdue follow-ups."""
+    from agents.models import AgentInstance, AgentTask
+
+    manager = AgentInstance.objects.filter(
+        agent_type__name__icontains='follow',
+        is_active=True,
+    ).first()
+
+    if not manager:
+        return {'skipped': True}
+
+    task = AgentTask.objects.create(
+        agent=manager,
+        title='Follow-up Management',
+        description='Process overdue follow-ups and draft responses',
+        task_type='follow_up',
+        priority='high',
+    )
+
+    run_agent_task.delay(str(task.id))
+    return {'task_id': str(task.id)}
+
+
