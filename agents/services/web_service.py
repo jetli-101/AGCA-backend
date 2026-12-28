@@ -104,3 +104,32 @@ def analyse_website(url: str) -> dict:
     return result
 
 
+def search_businesses(query: str, country: str = '') -> list:
+    """Search for businesses using web scraping. Returns basic info."""
+    results = []
+    search_query = f'{query} {country} businesses'.strip()
+
+    try:
+        r = httpx.get(
+            'https://html.duckduckgo.com/html/',
+            params={'q': search_query},
+            timeout=15.0,
+            headers={'User-Agent': 'Mozilla/5.0 (compatible; SmoothSurfBot/1.0)'},
+        )
+        soup = BeautifulSoup(r.text, 'html.parser')
+
+        for item in soup.select('.result')[:10]:
+            title_el = item.select_one('.result__title a')
+            snippet_el = item.select_one('.result__snippet')
+            if title_el:
+                href = title_el.get('href', '')
+                parsed = urlparse(href)
+                results.append({
+                    'name': title_el.get_text(strip=True),
+                    'website': f'{parsed.scheme}://{parsed.netloc}' if parsed.netloc else href,
+                    'description': snippet_el.get_text(strip=True) if snippet_el else '',
+                })
+    except Exception as e:
+        logger.error(f'Search failed for "{search_query}": {e}')
+
+    return results
