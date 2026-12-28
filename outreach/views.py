@@ -214,3 +214,51 @@ class FollowUpViewSet(viewsets.ModelViewSet):
         })
 
 
+class ProposalViewSet(viewsets.ModelViewSet):
+    queryset = Proposal.objects.select_related('lead', 'company', 'client', 'created_by', 'updated_by', 'approved_by')
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'update', 'partial_update'):
+            return ProposalCreateUpdateSerializer
+        if self.action == 'retrieve':
+            return ProposalDetailSerializer
+        return ProposalListSerializer
+
+    def perform_create(self, serializer):
+        proposal = serializer.save(created_by=self.request.user, updated_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='Proposal',
+            entity_id=str(proposal.id), description=f'Created proposal: {proposal.title}',
+            request=self.request,
+        )
+
+    def perform_update(self, serializer):
+        proposal = serializer.save(updated_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='update', entity_name='Proposal',
+            entity_id=str(proposal.id), description=f'Updated proposal: {proposal.title}',
+            request=self.request,
+        )
+
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='Proposal',
+            entity_id=str(instance.id), description=f'Deleted proposal: {instance.title}',
+            request=self.request,
+        )
+        instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        proposal = self.get_object()
+        proposal.status = 'approved'
+        proposal.approved_by = request.user
+        proposal.save()
+        AuditLog.log(
+            user=request.user, action_type='update', entity_name='Proposal',
+            entity_id=str(proposal.id), description=f'Approved proposal: {proposal.title}',
+            request=request,
+        )
+        return Response(ProposalListSerializer(proposal).data)
+
