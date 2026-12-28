@@ -105,3 +105,44 @@ class UserViewSet(viewsets.ModelViewSet):
                      entity_id=user.id, description=f'Removed role from {user.email}', request=request)
         return Response({'success': True, 'message': 'Role removed', 'data': UserSerializer(user).data})
 
+    @action(detail=True, methods=['post'])
+    def reset_password(self, request, pk=None):
+        user = self.get_object()
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user.set_password(serializer.validated_data['new_password'])
+        user.save()
+        AuditLog.log(user=request.user, action_type='password_change', entity_name='User',
+                     entity_id=user.id, description=f'Password reset for {user.email}', request=request)
+        return Response({'success': True, 'message': 'Password reset successfully'})
+
+    @action(detail=True, methods=['post'])
+    def deactivate(self, request, pk=None):
+        user = self.get_object()
+        user.is_active = False
+        user.save()
+        AuditLog.log(user=request.user, action_type='update', entity_name='User',
+                     entity_id=user.id, description=f'Deactivated user: {user.email}', request=request)
+        return Response({'success': True, 'message': 'User deactivated'})
+
+    @action(detail=True, methods=['post'])
+    def activate(self, request, pk=None):
+        user = self.get_object()
+        user.is_active = True
+        user.save()
+        AuditLog.log(user=request.user, action_type='update', entity_name='User',
+                     entity_id=user.id, description=f'Activated user: {user.email}', request=request)
+        return Response({'success': True, 'message': 'User activated'})
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        users = User.objects.all()
+        total = users.count()
+        active = users.filter(is_active=True).count()
+        inactive = users.filter(is_active=False).count()
+        never_logged_in = users.filter(last_login__isnull=True).count()
+
+        users_with_roles = users.filter(user_roles__isnull=False).distinct().count()
+        users_without_roles = total - users_with_roles
+        multi_role_users = users.annotate(role_count=Count('user_roles')).filter(role_count__gt=1).count()
+
