@@ -162,3 +162,55 @@ class OutreachMessageViewSet(viewsets.ModelViewSet):
         instance.delete()
 
 
+class FollowUpViewSet(viewsets.ModelViewSet):
+    queryset = FollowUp.objects.select_related('lead', 'company', 'assigned_to', 'created_by')
+    serializer_class = FollowUpSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        fu = serializer.save(created_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='FollowUp',
+            entity_id=str(fu.id), description=f'Created follow-up: {fu.subject}',
+            request=self.request,
+        )
+
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='FollowUp',
+            entity_id=str(instance.id), description=f'Deleted follow-up: {instance.subject}',
+            request=self.request,
+        )
+        instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def complete(self, request, pk=None):
+        fu = self.get_object()
+        fu.status = 'completed'
+        fu.completed_at = timezone.now()
+        fu.save()
+        return Response(FollowUpSerializer(fu).data)
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        fups = FollowUp.objects.all()
+        total = fups.count()
+        pending = fups.filter(status='pending').count()
+        completed = fups.filter(status='completed').count()
+        overdue = fups.filter(status='pending', due_date__lt=timezone.now()).count()
+
+        by_type = list(
+            fups.values('follow_up_type')
+            .annotate(count=Count('id'))
+            .order_by('follow_up_type')
+        )
+
+        return Response({
+            'total': total,
+            'pending': pending,
+            'completed': completed,
+            'overdue': overdue,
+            'by_type': [{'type': t['follow_up_type'], 'count': t['count']} for t in by_type],
+        })
+
+
