@@ -189,3 +189,47 @@ class UserViewSet(viewsets.ModelViewSet):
         for r in login_by_day:
             r['day'] = r['day'].strftime('%Y-%m-%d') if r['day'] else None
 
+        logins_today = AuditLog.objects.filter(action_type='login', created_at__date=now.date()).count()
+        logins_this_week = AuditLog.objects.filter(action_type='login', created_at__gte=now - timedelta(days=7)).count()
+
+        inactive_users = list(
+            users.filter(is_active=False).values('id', 'email', 'first_name', 'last_name', 'date_joined')[:10]
+        )
+        for u in inactive_users:
+            u['id'] = str(u['id'])
+
+        never_logged_users = list(
+            users.filter(last_login__isnull=True).values('id', 'email', 'first_name', 'last_name', 'date_joined', 'is_active')[:10]
+        )
+        for u in never_logged_users:
+            u['id'] = str(u['id'])
+
+        no_role_users = list(
+            users.filter(user_roles__isnull=True).values('id', 'email', 'first_name', 'last_name', 'is_active', 'date_joined')[:10]
+        )
+        for u in no_role_users:
+            u['id'] = str(u['id'])
+
+        return Response({
+            'success': True,
+            'data': {
+                'total': total,
+                'active': active,
+                'inactive': inactive,
+                'never_logged_in': never_logged_in,
+                'users_with_roles': users_with_roles,
+                'users_without_roles': users_without_roles,
+                'multi_role_users': multi_role_users,
+                'logins_today': logins_today,
+                'logins_this_week': logins_this_week,
+                'role_distribution': role_distribution,
+                'registration_by_month': reg_by_month,
+                'recent_logins': recent_logins,
+                'login_by_day': login_by_day,
+                'inactive_users': inactive_users,
+                'never_logged_users': never_logged_users,
+                'no_role_users': no_role_users,
+            }
+        })
+
+
