@@ -74,3 +74,71 @@ class AgentInstanceViewSet(viewsets.ModelViewSet):
         agent.save()
         return Response(AgentInstanceListSerializer(agent).data)
 
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        agents = AgentInstance.objects.all()
+        total = agents.count()
+        active = agents.filter(status='running').count()
+        idle = agents.filter(status='idle').count()
+        errored = agents.filter(status='error').count()
+        disabled = agents.filter(status='disabled').count()
+
+        total_tasks = AgentTask.objects.count()
+        completed_tasks = AgentTask.objects.filter(status='completed').count()
+        failed_tasks = AgentTask.objects.filter(status='failed').count()
+        pending_tasks = AgentTask.objects.filter(status='pending').count()
+
+        avg_response = agents.aggregate(avg=Avg('avg_response_time'))['avg'] or 0
+        overall_success = 0
+        if total_tasks > 0:
+            overall_success = round((completed_tasks / total_tasks) * 100, 1)
+
+        by_type = list(
+            agents.values('agent_type__name')
+            .annotate(count=Count('id'))
+            .order_by('agent_type__name')
+        )
+
+        return Response({
+            'total_agents': total,
+            'active': active,
+            'idle': idle,
+            'errored': errored,
+            'disabled': disabled,
+            'total_tasks': total_tasks,
+            'completed_tasks': completed_tasks,
+            'failed_tasks': failed_tasks,
+            'pending_tasks': pending_tasks,
+            'avg_response_time': round(avg_response, 2),
+            'overall_success_rate': overall_success,
+            'by_type': [{'type': t['agent_type__name'], 'count': t['count']} for t in by_type],
+        })
+
+    @action(detail=True, methods=['post'])
+    def run_task(self, request, pk=None):
+        agent = self.get_object()
+        task_type = request.data.get('task_type', 'manual')
+        title = request.data.get('title', f'Manual run: {agent.name}')
+        input_data = request.data.get('input_data', {})
+
+        task = AgentTask.objects.create(
+            agent=agent,
+            title=title,
+            description=request.data.get('description', ''),
+            task_type=task_type,
+            priority=request.data.get('priority', 'medium'),
+            input_data=input_data,
+            created_by=request.user,
+        )
+
+        from .tasks import run_agent_task
+        run_agent_task.delay(str(task.id))
+
+        AuditLog.log(
+            user=request.user, action_type='create', entity_name='AgentTask',
+            entity_id=str(task.id), description=f'Triggered manual task for {agent.name}: {title}',
+            request=request,
+        )
+        return Response(AgentTaskSerializer(task).data, status=status.HTTP_201_CREATED)
+
+
