@@ -129,3 +129,39 @@ class Command(BaseCommand):
             ("configuration", {"name": "Settings", "text_id": "settings", "header": "System", "module_type": config, "url_path": "/dashboard/system/settings", "order_no": 69}),
         ]
 
+        for parent_tid, child_data in children:
+            obj, _ = Module.objects.update_or_create(
+                text_id=child_data['text_id'],
+                defaults={k: v for k, v in child_data.items() if k != 'text_id'}
+            )
+            obj.parent = parent_map[parent_tid]
+            obj.save()
+
+        total = len(parents) + len(standalone) + len(children)
+        self.stdout.write(f'  Modules: {total} ({len(parents)} parents, {len(standalone)} standalone, {len(children)} children)')
+
+    def seed_roles(self):
+        roles = [
+            {"name": "System Admin", "text_id": "SystemAdmin", "description": "Full system access — manages users, roles, modules, agents and all configuration"},
+            {"name": "Sales Manager", "text_id": "SalesManager", "description": "Manages sales pipeline, outreach, proposals and client relationships"},
+            {"name": "Intelligence Analyst", "text_id": "IntelligenceAnalyst", "description": "Reviews business intelligence, website analysis, buying signals and competitor data"},
+            {"name": "Operations Manager", "text_id": "OperationsManager", "description": "Manages AI agents, task queues, workflows, monitoring and incident response"},
+            {"name": "Viewer", "text_id": "Viewer", "description": "Read-only access to dashboards, analytics and reports"},
+        ]
+        for r in roles:
+            Role.objects.update_or_create(text_id=r['text_id'], defaults=r)
+        self.stdout.write(f'  Roles: {len(roles)}')
+
+    def seed_role_authorizations(self):
+        full = ["Create", "Read", "Update", "Delete"]
+        read_only = ["Read"]
+
+        all_modules = list(Module.objects.values_list('text_id', flat=True))
+
+        admin_role = Role.objects.get(text_id='SystemAdmin')
+        for subject in all_modules:
+            ModuleRoleAuthorization.objects.update_or_create(
+                subject=subject, role=admin_role,
+                defaults={'scopes': full, 'is_granted': True}
+            )
+
