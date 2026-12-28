@@ -83,3 +83,47 @@ class CampaignViewSet(viewsets.ModelViewSet):
         draft = campaigns.filter(status='draft').count()
         completed = campaigns.filter(status='completed').count()
 
+        messages = OutreachMessage.objects.all()
+        total_sent = messages.filter(status__in=['sent', 'delivered', 'opened', 'replied']).count()
+        total_opened = messages.filter(status__in=['opened', 'replied']).count()
+        total_replied = messages.filter(status='replied').count()
+        total_bounced = messages.filter(status='bounced').count()
+
+        open_rate = round((total_opened / total_sent * 100), 1) if total_sent > 0 else 0
+        reply_rate = round((total_replied / total_sent * 100), 1) if total_sent > 0 else 0
+
+        by_type = list(
+            campaigns.values('campaign_type')
+            .annotate(count=Count('id'))
+            .order_by('campaign_type')
+        )
+
+        by_status = list(
+            campaigns.values('status')
+            .annotate(count=Count('id'))
+            .order_by('status')
+        )
+
+        by_channel = list(
+            messages.values('channel')
+            .annotate(count=Count('id'))
+            .order_by('channel')
+        )
+
+        return Response({
+            'total_campaigns': total,
+            'active': active,
+            'draft': draft,
+            'completed': completed,
+            'total_sent': total_sent,
+            'total_opened': total_opened,
+            'total_replied': total_replied,
+            'total_bounced': total_bounced,
+            'open_rate': open_rate,
+            'reply_rate': reply_rate,
+            'by_type': [{'type': t['campaign_type'], 'count': t['count']} for t in by_type],
+            'by_status': [{'status': s['status'], 'count': s['count']} for s in by_status],
+            'by_channel': [{'channel': c['channel'], 'count': c['count']} for c in by_channel],
+        })
+
+
