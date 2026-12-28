@@ -71,3 +71,58 @@ class LeadViewSet(viewsets.ModelViewSet):
             request=self.request,
         )
 
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='Lead',
+            entity_id=str(instance.id), description=f'Deleted lead: {instance.full_name}',
+            request=self.request,
+        )
+        instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def add_activity(self, request, pk=None):
+        lead = self.get_object()
+        serializer = LeadActivitySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(lead=lead, performed_by=request.user)
+        if serializer.validated_data.get('activity_type') in ('call', 'email', 'meeting', 'linkedin'):
+            lead.last_contacted_at = timezone.now()
+            lead.save(update_fields=['last_contacted_at'])
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def convert(self, request, pk=None):
+        lead = self.get_object()
+        if lead.status == 'converted':
+            return Response({'error': 'Lead is already converted'}, status=status.HTTP_400_BAD_REQUEST)
+        lead.status = 'converted'
+        lead.converted_at = timezone.now()
+        lead.updated_by = request.user
+        lead.save()
+        LeadActivity.objects.create(
+            lead=lead, activity_type='status_change', title='Lead converted',
+            description=f'Converted by {request.user.full_name}',
+            performed_by=request.user,
+        )
+        AuditLog.log(
+            user=request.user, action_type='update', entity_name='Lead',
+            entity_id=str(lead.id), description=f'Converted lead: {lead.full_name}',
+            request=request,
+        )
+        return Response(LeadDetailSerializer(lead).data)
+
+    @action(detail=True, methods=['post'])
+    def mark_lost(self, request, pk=None):
+        lead = self.get_object()
+        reason = request.data.get('reason', '')
+        lead.status = 'lost'
+        lead.lost_reason = reason
+        lead.updated_by = request.user
+        lead.save()
+        LeadActivity.objects.create(
+            lead=lead, activity_type='status_change', title='Lead marked as lost',
+            description=f'Reason: {reason}' if reason else 'Marked as lost',
+            performed_by=request.user,
+        )
+        return Response(LeadDetailSerializer(lead).data)
+
