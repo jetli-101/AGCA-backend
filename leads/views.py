@@ -126,3 +126,50 @@ class LeadViewSet(viewsets.ModelViewSet):
         )
         return Response(LeadDetailSerializer(lead).data)
 
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        now = timezone.now()
+        thirty_days_ago = now - timedelta(days=30)
+        leads = Lead.objects.all()
+
+        total = leads.count()
+        by_status = list(leads.values('status').annotate(count=Count('id')).order_by('-count'))
+        by_priority = list(leads.values('priority').annotate(count=Count('id')).order_by('-count'))
+        by_source = list(
+            leads.filter(source__isnull=False)
+            .values('source__name')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        by_industry = list(
+            leads.exclude(industry='')
+            .values('industry')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        by_country = list(
+            leads.exclude(country='')
+            .values('country')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+
+        new_count = leads.filter(status='new').count()
+        qualified_count = leads.filter(status='qualified').count()
+        converted_count = leads.filter(status='converted').count()
+        lost_count = leads.filter(status='lost').count()
+        this_month = leads.filter(created_at__gte=now.replace(day=1, hour=0, minute=0, second=0)).count()
+
+        total_value = leads.aggregate(total=Sum('estimated_value'))['total'] or 0
+        avg_score = leads.aggregate(avg=Avg('score'))['avg'] or 0
+
+        leads_by_month = list(
+            leads.filter(created_at__gte=now - timedelta(days=180))
+            .annotate(month=TruncMonth('created_at'))
+            .values('month')
+            .annotate(count=Count('id'))
+            .order_by('month')
+        )
+        for item in leads_by_month:
+            item['month'] = item['month'].isoformat()
+
