@@ -56,3 +56,51 @@ def analyse_website(url: str) -> dict:
         else:
             score += 10
 
+        links = soup.find_all('link', rel='stylesheet')
+        scripts = soup.find_all('script')
+        if len(links) > 0 and len(scripts) > 0:
+            score += 10
+
+        images = soup.find_all('img')
+        images_with_alt = [i for i in images if i.get('alt')]
+        if images and len(images_with_alt) < len(images) / 2:
+            missing.append('Image alt text / accessibility')
+
+        if not soup.find('meta', attrs={'property': 'og:title'}):
+            missing.append('Social media meta tags')
+
+        analytics_found = any(s for s in scripts if s.get('src') and ('analytics' in s['src'] or 'gtag' in s['src'] or 'gtm' in s['src']))
+        if not analytics_found:
+            missing.append('Web analytics')
+
+        score = max(0, min(100, score))
+        result['performance_score'] = score
+        result['missing_features'] = missing
+
+        if score >= 70:
+            result['design_quality'] = 'good'
+        elif score >= 40:
+            result['design_quality'] = 'average'
+        else:
+            result['design_quality'] = 'poor'
+
+        findings = []
+        if not result['is_responsive']:
+            findings.append('Not mobile-responsive')
+        if not result['has_ssl']:
+            findings.append('No SSL certificate')
+        if missing:
+            findings.append(f'Missing: {", ".join(missing[:3])}')
+        result['findings'] = '. '.join(findings) if findings else 'Website meets basic standards.'
+
+    except httpx.ConnectError:
+        result['findings'] = 'Website unreachable — connection failed.'
+    except httpx.HTTPStatusError as e:
+        result['findings'] = f'Website returned error: {e.response.status_code}'
+    except Exception as e:
+        result['findings'] = f'Analysis failed: {str(e)[:100]}'
+        logger.error(f'Website analysis error for {url}: {e}')
+
+    return result
+
+
