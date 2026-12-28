@@ -55,3 +55,32 @@ class Company(UUIDModel):
         return self.name
 
 
+class LeadSource(UUIDModel):
+    name = models.CharField(max_length=255)
+    text_id = models.CharField(max_length=255, unique=True)
+    description = models.CharField(max_length=500, blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'lead_sources'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class LeadTag(UUIDModel):
+    name = models.CharField(max_length=100, unique=True)
+    color = models.CharField(max_length=7, default='#ea580c')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'lead_tags'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
