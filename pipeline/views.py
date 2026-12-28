@@ -202,3 +202,7 @@ class DealViewSet(viewsets.ModelViewSet):
         return Response(result)
 
 
+class DealActivityViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = DealActivity.objects.select_related('performed_by')
+    serializer_class = DealActivitySerializer
+    permission_classes = [IsAuthenticated]
