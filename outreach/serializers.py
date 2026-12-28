@@ -110,3 +110,39 @@ class OutreachMessageListSerializer(serializers.ModelSerializer):
         return obj.sent_by.full_name if obj.sent_by else None
 
 
+class OutreachMessageCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OutreachMessage
+        fields = [
+            'campaign', 'lead', 'company',
+            'channel', 'subject', 'body',
+            'recipient_email', 'recipient_name',
+        ]
+
+
+class FollowUpSerializer(serializers.ModelSerializer):
+    lead_name = serializers.SerializerMethodField()
+    company_name = serializers.SerializerMethodField()
+    assigned_to_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FollowUp
+        fields = [
+            'id', 'lead', 'lead_name', 'company', 'company_name', 'message',
+            'follow_up_type', 'status', 'subject', 'notes',
+            'due_date', 'completed_at',
+            'assigned_to', 'assigned_to_name',
+            'created_by', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'created_by', 'created_at', 'updated_at']
+
+    def get_lead_name(self, obj):
+        return obj.lead.full_name if obj.lead else None
+
+    def get_company_name(self, obj):
+        return obj.company.name if obj.company else None
+
+    def get_assigned_to_name(self, obj):
+        return obj.assigned_to.full_name if obj.assigned_to else None
+
+
