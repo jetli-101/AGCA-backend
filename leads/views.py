@@ -173,3 +173,55 @@ class LeadViewSet(viewsets.ModelViewSet):
         for item in leads_by_month:
             item['month'] = item['month'].isoformat()
 
+        leads_by_day = list(
+            leads.filter(created_at__gte=thirty_days_ago)
+            .annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(count=Count('id'))
+            .order_by('day')
+        )
+        for item in leads_by_day:
+            item['day'] = item['day'].isoformat()
+
+        conversion_rate = round((converted_count / total * 100), 1) if total > 0 else 0
+
+        unassigned = leads.filter(assigned_to__isnull=True).count()
+        overdue_follow_ups = leads.filter(next_follow_up__lt=now, status__in=['new', 'contacted', 'qualified', 'nurturing']).count()
+
+        top_assignees = list(
+            leads.filter(assigned_to__isnull=False)
+            .values('assigned_to__first_name', 'assigned_to__last_name', 'assigned_to__email')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+
+        return Response({
+            'total': total,
+            'new': new_count,
+            'qualified': qualified_count,
+            'converted': converted_count,
+            'lost': lost_count,
+            'this_month': this_month,
+            'total_value': float(total_value),
+            'avg_score': round(float(avg_score), 1),
+            'conversion_rate': conversion_rate,
+            'unassigned': unassigned,
+            'overdue_follow_ups': overdue_follow_ups,
+            'by_status': by_status,
+            'by_priority': by_priority,
+            'by_source': [{'name': s['source__name'], 'count': s['count']} for s in by_source],
+            'by_industry': by_industry,
+            'by_country': by_country,
+            'leads_by_month': leads_by_month,
+            'leads_by_day': leads_by_day,
+            'top_assignees': [
+                {
+                    'name': f"{a['assigned_to__first_name']} {a['assigned_to__last_name']}".strip() or a['assigned_to__email'],
+                    'email': a['assigned_to__email'],
+                    'count': a['count'],
+                }
+                for a in top_assignees
+            ],
+        })
+
+
