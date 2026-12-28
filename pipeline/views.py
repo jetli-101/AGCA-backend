@@ -110,3 +110,52 @@ class DealViewSet(viewsets.ModelViewSet):
 
         return Response(DealDetailSerializer(deal).data)
 
+    @action(detail=True, methods=['post'])
+    def add_activity(self, request, pk=None):
+        deal = self.get_object()
+        serializer = DealActivitySerializer(data={**request.data, 'deal': deal.id})
+        serializer.is_valid(raise_exception=True)
+        serializer.save(performed_by=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        deals = Deal.objects.all()
+        total = deals.count()
+        total_value = float(deals.aggregate(v=Sum('value'))['v'] or 0)
+        weighted = float(deals.aggregate(v=Sum('weighted_value'))['v'] or 0)
+        avg_value = float(deals.aggregate(v=Avg('value'))['v'] or 0)
+
+        won_stages = PipelineStage.objects.filter(is_won=True).values_list('id', flat=True)
+        lost_stages = PipelineStage.objects.filter(is_lost=True).values_list('id', flat=True)
+        won = deals.filter(stage_id__in=won_stages).count()
+        lost = deals.filter(stage_id__in=lost_stages).count()
+        open_deals = deals.exclude(stage_id__in=list(won_stages) + list(lost_stages))
+        open_count = open_deals.count()
+        open_value = float(open_deals.aggregate(v=Sum('value'))['v'] or 0)
+
+        win_rate = round((won / (won + lost) * 100), 1) if (won + lost) > 0 else 0
+
+        overdue = deals.filter(
+            expected_close_date__lt=timezone.now().date()
+        ).exclude(stage_id__in=list(won_stages) + list(lost_stages)).count()
+
+        by_stage = list(
+            deals.values('stage__name', 'stage__color', 'stage__order')
+            .annotate(count=Count('id'), total=Sum('value'))
+            .order_by('stage__order')
+        )
+
+        by_priority = list(
+            deals.values('priority')
+            .annotate(count=Count('id'), total=Sum('value'))
+            .order_by('priority')
+        )
+
+        by_month = list(
+            deals.annotate(month=TruncMonth('created_at'))
+            .values('month')
+            .annotate(count=Count('id'), total=Sum('value'))
+            .order_by('month')
+        )
+
