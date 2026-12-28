@@ -165,3 +165,76 @@ class Command(BaseCommand):
                 defaults={'scopes': full, 'is_granted': True}
             )
 
+        sales_subjects = [
+            'overview', 'lead_management', 'qualified_leads', 'companies', 'contacts',
+            'sales_pipeline', 'outreach', 'outreach_centre', 'proposals', 'follow_ups', 'clients',
+            'business_analytics', 'performance_analytics', 'lead_performance', 'revenue_analytics', 'notifications',
+        ]
+        sales_role = Role.objects.get(text_id='SalesManager')
+        for subject in sales_subjects:
+            ModuleRoleAuthorization.objects.update_or_create(
+                subject=subject, role=sales_role,
+                defaults={'scopes': full, 'is_granted': True}
+            )
+
+        intel_subjects = [
+            'overview', 'discovery', 'global_opportunities', 'discover_businesses',
+            'lead_management', 'qualified_leads', 'companies', 'contacts',
+            'website_analysis', 'website_intelligence', 'digital_presence_gaps',
+            'market_intelligence', 'buying_signals', 'business_growth_radar',
+            'competitor_intelligence', 'industry_insights',
+            'business_analytics', 'performance_analytics', 'lead_performance',
+        ]
+        intel_role = Role.objects.get(text_id='IntelligenceAnalyst')
+        for subject in intel_subjects:
+            ModuleRoleAuthorization.objects.update_or_create(
+                subject=subject, role=intel_role,
+                defaults={'scopes': full, 'is_granted': True}
+            )
+
+        ops_subjects = [
+            'overview', 'ai_agents', 'agent_control_centre', 'workflows',
+            'task_management', 'task_queue', 'execution_history',
+            'system_health', 'system_monitoring', 'incident_management',
+            'performance_analytics', 'agent_performance', 'notifications',
+        ]
+        ops_role = Role.objects.get(text_id='OperationsManager')
+        for subject in ops_subjects:
+            ModuleRoleAuthorization.objects.update_or_create(
+                subject=subject, role=ops_role,
+                defaults={'scopes': full, 'is_granted': True}
+            )
+
+        viewer_role = Role.objects.get(text_id='Viewer')
+        viewer_subjects = [
+            'overview', 'lead_management', 'qualified_leads', 'companies',
+            'business_analytics', 'performance_analytics',
+            'lead_performance', 'agent_performance', 'revenue_analytics',
+        ]
+        for subject in viewer_subjects:
+            ModuleRoleAuthorization.objects.update_or_create(
+                subject=subject, role=viewer_role,
+                defaults={'scopes': read_only, 'is_granted': True}
+            )
+
+        self.stdout.write('  Role authorizations seeded')
+
+    def seed_agent_types(self):
+        agents = [
+            {"name": "Business Discovery Agent", "text_id": "business_discovery", "description": "Searches target countries and industries to discover potential clients"},
+            {"name": "Website Intelligence Agent", "text_id": "website_intelligence", "description": "Analyses company websites for design, functionality and technology gaps"},
+            {"name": "Opportunity Intelligence Agent", "text_id": "opportunity_intelligence", "description": "Identifies technology solutions relevant to discovered businesses"},
+            {"name": "Buying Intent Agent", "text_id": "buying_intent", "description": "Monitors public indicators of technology purchasing intent"},
+            {"name": "Decision Maker Research Agent", "text_id": "decision_maker_research", "description": "Researches publicly identifiable business decision-makers"},
+            {"name": "Lead Qualification Agent", "text_id": "lead_qualification", "description": "Scores every discovered business from 0 to 100"},
+            {"name": "Competitor Intelligence Agent", "text_id": "competitor_intelligence", "description": "Researches competing software agencies and technology companies"},
+            {"name": "Sales Research Agent", "text_id": "sales_research", "description": "Produces comprehensive research reports for qualified businesses"},
+            {"name": "Outreach Generation Agent", "text_id": "outreach_generation", "description": "Generates personalised cold emails, messages and proposals"},
+            {"name": "Follow-up Recommendation Agent", "text_id": "follow_up_recommendation", "description": "Monitors lead status and recommends follow-up actions"},
+            {"name": "Proposal Generation Agent", "text_id": "proposal_generation", "description": "Generates professional business proposals"},
+            {"name": "Reporting & Analytics Agent", "text_id": "reporting_analytics", "description": "Generates daily, weekly, monthly and performance reports"},
+        ]
+        for a in agents:
+            AgentType.objects.update_or_create(text_id=a['text_id'], defaults=a)
+        self.stdout.write(f'  Agent types: {len(agents)}')
+
