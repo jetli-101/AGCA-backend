@@ -126,3 +126,71 @@ class ModuleTypeSerializer(serializers.ModelSerializer):
         fields = ['id', 'text_id']
 
 
+class ModuleSerializer(serializers.ModelSerializer):
+    children = serializers.SerializerMethodField()
+    module_type_name = serializers.CharField(source='module_type.text_id', read_only=True)
+
+    class Meta:
+        model = Module
+        fields = [
+            'id', 'name', 'text_id', 'description', 'header', 'is_active',
+            'module_type', 'module_type_name', 'parent', 'url_path', 'icon',
+            'order_no', 'is_non_module', 'children',
+        ]
+
+    def get_children(self, obj):
+        children = obj.children.filter(is_active=True).order_by('order_no')
+        return ModuleSerializer(children, many=True).data
+
+
+class ModuleFlatSerializer(serializers.ModelSerializer):
+    module_type_name = serializers.CharField(source='module_type.text_id', read_only=True)
+
+    class Meta:
+        model = Module
+        fields = [
+            'id', 'name', 'text_id', 'description', 'header', 'is_active',
+            'module_type', 'module_type_name', 'parent', 'url_path', 'icon',
+            'order_no', 'is_non_module',
+        ]
+
+
+class ModuleRoleAuthorizationSerializer(serializers.ModelSerializer):
+    role_name = serializers.CharField(source='role.name', read_only=True)
+
+    class Meta:
+        model = ModuleRoleAuthorization
+        fields = ['id', 'subject', 'role', 'role_name', 'scopes', 'actions', 'is_granted']
+
+
+# --- User Groups ---
+
+class UserGroupSerializer(serializers.ModelSerializer):
+    member_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserGroup
+        fields = ['id', 'name', 'text_id', 'description', 'is_active', 'member_count', 'created_at', 'updated_at']
+
+    def get_member_count(self, obj):
+        return obj.members.count()
+
+
+class UserGroupDetailSerializer(serializers.ModelSerializer):
+    members = serializers.SerializerMethodField()
+    member_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = UserGroup
+        fields = ['id', 'name', 'text_id', 'description', 'is_active', 'members', 'member_count', 'created_at', 'updated_at']
+
+    def get_members(self, obj):
+        return [
+            {'id': str(u.id), 'email': u.email, 'first_name': u.first_name, 'last_name': u.last_name, 'full_name': u.full_name}
+            for u in obj.members.all()
+        ]
+
+    def get_member_count(self, obj):
+        return obj.members.count()
+
+
