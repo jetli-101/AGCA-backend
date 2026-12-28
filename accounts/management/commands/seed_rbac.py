@@ -79,3 +79,53 @@ class Command(BaseCommand):
             obj.parent = None
             obj.save()
 
+        # Child modules mapped to their parent text_id
+        children = [
+            # Discovery → Discover Businesses, Global Opportunities
+            ("discovery", {"name": "Discover Businesses", "text_id": "discover_businesses", "header": "Workspace", "module_type": general, "url_path": "/dashboard/discover", "order_no": 3}),
+            ("discovery", {"name": "Global Opportunities", "text_id": "global_opportunities", "header": "Workspace", "module_type": general, "url_path": "/dashboard/opportunities", "order_no": 3}),
+            # Lead Management → Qualified Leads, Companies, Contacts
+            ("lead_management", {"name": "Qualified Leads", "text_id": "qualified_leads", "header": "Workspace", "module_type": general, "url_path": "/dashboard/leads", "order_no": 5}),
+            ("lead_management", {"name": "Companies", "text_id": "companies", "header": "Workspace", "module_type": general, "url_path": "/dashboard/companies", "order_no": 5}),
+            ("lead_management", {"name": "Contacts", "text_id": "contacts", "header": "Workspace", "module_type": general, "url_path": "/dashboard/contacts", "order_no": 6}),
+            # Website Analysis → Website Intelligence, Digital Presence Gaps
+            ("website_analysis", {"name": "Website Intelligence", "text_id": "website_intelligence", "header": "Intelligence", "module_type": intel, "url_path": "/dashboard/intelligence/websites", "order_no": 11}),
+            ("website_analysis", {"name": "Digital Presence Gaps", "text_id": "digital_presence_gaps", "header": "Intelligence", "module_type": intel, "url_path": "/dashboard/intelligence/gaps", "order_no": 12}),
+            # Market Intelligence → Buying Signals, Business Growth Radar, Industry Insights
+            ("market_intelligence", {"name": "Buying Signals", "text_id": "buying_signals", "header": "Intelligence", "module_type": intel, "url_path": "/dashboard/intelligence/signals", "order_no": 14}),
+            ("market_intelligence", {"name": "Business Growth Radar", "text_id": "business_growth_radar", "header": "Intelligence", "module_type": intel, "url_path": "/dashboard/intelligence/growth", "order_no": 14}),
+            ("market_intelligence", {"name": "Industry Insights", "text_id": "industry_insights", "header": "Intelligence", "module_type": intel, "url_path": "/dashboard/intelligence/industries", "order_no": 15}),
+            # Outreach → Outreach Centre, Proposals, Follow-ups
+            ("outreach", {"name": "Outreach Centre", "text_id": "outreach_centre", "header": "Sales", "module_type": general, "url_path": "/dashboard/sales/outreach", "order_no": 22}),
+            ("outreach", {"name": "Proposals", "text_id": "proposals", "header": "Sales", "module_type": general, "url_path": "/dashboard/sales/proposals", "order_no": 22}),
+            ("outreach", {"name": "Follow-ups", "text_id": "follow_ups", "header": "Sales", "module_type": general, "url_path": "/dashboard/sales/follow-ups", "order_no": 23}),
+            # AI Agents → Agent Control Centre, Workflows
+            ("ai_agents", {"name": "Agent Control Centre", "text_id": "agent_control_centre", "header": "Autonomous Operations", "module_type": ops, "url_path": "/dashboard/operations/control", "order_no": 31}),
+            ("ai_agents", {"name": "Workflows", "text_id": "workflows", "header": "Autonomous Operations", "module_type": ops, "url_path": "/dashboard/operations/workflows", "order_no": 32}),
+            # Task Management → Task Queue, Execution History
+            ("task_management", {"name": "Task Queue", "text_id": "task_queue", "header": "Autonomous Operations", "module_type": ops, "url_path": "/dashboard/operations/tasks", "order_no": 34}),
+            ("task_management", {"name": "Execution History", "text_id": "execution_history", "header": "Autonomous Operations", "module_type": ops, "url_path": "/dashboard/operations/history", "order_no": 34}),
+            # System Health → System Monitoring, Incident Management
+            ("system_health", {"name": "System Monitoring", "text_id": "system_monitoring", "header": "Autonomous Operations", "module_type": ops, "url_path": "/dashboard/operations/monitoring", "order_no": 36}),
+            ("system_health", {"name": "Incident Management", "text_id": "incident_management", "header": "Autonomous Operations", "module_type": ops, "url_path": "/dashboard/operations/incidents", "order_no": 36}),
+            # Voice & Calls → Voice Assistant, Call History
+            ("voice_calls", {"name": "Voice Assistant", "text_id": "voice_assistant", "header": "Communications", "module_type": general, "url_path": "/dashboard/communications/voice", "order_no": 41}),
+            ("voice_calls", {"name": "Call History", "text_id": "call_history", "header": "Communications", "module_type": general, "url_path": "/dashboard/communications/calls", "order_no": 41}),
+            # Performance → Lead Performance, Agent Performance
+            ("performance_analytics", {"name": "Lead Performance", "text_id": "lead_performance", "header": "Analytics", "module_type": general, "url_path": "/dashboard/analytics/leads", "order_no": 52}),
+            ("performance_analytics", {"name": "Agent Performance", "text_id": "agent_performance", "header": "Analytics", "module_type": general, "url_path": "/dashboard/analytics/agents", "order_no": 52}),
+            # Users → User Register, User Tracker
+            ("users_management", {"name": "User Register", "text_id": "users_register", "header": "System", "module_type": config, "url_path": "/dashboard/system/users", "order_no": 61}),
+            ("users_management", {"name": "User Tracker", "text_id": "users_tracker", "header": "System", "module_type": config, "url_path": "/dashboard/system/users/tracker", "order_no": 62}),
+            # Access Control → Roles, User Groups
+            ("access_control", {"name": "Roles", "text_id": "roles_management", "header": "System", "module_type": config, "url_path": "/dashboard/system/roles", "order_no": 64}),
+            ("access_control", {"name": "User Groups", "text_id": "user_groups", "header": "System", "module_type": config, "url_path": "/dashboard/system/user-groups", "order_no": 64}),
+            # Module Management → Modules, Module Tree
+            ("module_mgmt", {"name": "Modules", "text_id": "modules_management", "header": "System", "module_type": config, "url_path": "/dashboard/system/modules", "order_no": 66}),
+            ("module_mgmt", {"name": "Module Tree", "text_id": "module_tree", "header": "System", "module_type": config, "url_path": "/dashboard/system/modules/tree", "order_no": 66}),
+            # Configuration → Integrations, AI Model Config, Settings
+            ("configuration", {"name": "Integrations", "text_id": "integrations", "header": "System", "module_type": config, "url_path": "/dashboard/system/integrations", "order_no": 68}),
+            ("configuration", {"name": "AI Model Config", "text_id": "ai_model_config", "header": "System", "module_type": config, "url_path": "/dashboard/system/ai-config", "order_no": 68}),
+            ("configuration", {"name": "Settings", "text_id": "settings", "header": "System", "module_type": config, "url_path": "/dashboard/system/settings", "order_no": 69}),
+        ]
+
