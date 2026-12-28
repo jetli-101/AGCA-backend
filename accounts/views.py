@@ -146,3 +146,46 @@ class UserViewSet(viewsets.ModelViewSet):
         users_without_roles = total - users_with_roles
         multi_role_users = users.annotate(role_count=Count('user_roles')).filter(role_count__gt=1).count()
 
+        role_distribution = list(
+            Role.objects.annotate(member_count=Count('role_users'))
+            .values('id', 'name', 'member_count')
+            .order_by('-member_count')
+        )
+        for r in role_distribution:
+            r['id'] = str(r['id'])
+
+        reg_by_month = list(
+            users.annotate(month=TruncMonth('date_joined'))
+            .values('month')
+            .annotate(count=Count('id'))
+            .order_by('month')
+        )
+        for r in reg_by_month:
+            r['month'] = r['month'].strftime('%Y-%m') if r['month'] else None
+
+        now = timezone.now()
+        recent_logins = list(
+            AuditLog.objects.filter(action_type='login')
+            .select_related('user')
+            .order_by('-created_at')[:20]
+            .values('id', 'user__email', 'user__first_name', 'user__last_name',
+                    'ip_address', 'user_agent', 'created_at')
+        )
+        for r in recent_logins:
+            r['id'] = str(r['id'])
+            name = f"{r.pop('user__first_name', '')} {r.pop('user__last_name', '')}".strip()
+            r['user_name'] = name or r.get('user__email', 'Unknown')
+            r['user_email'] = r.pop('user__email', '')
+
+        login_by_day = list(
+            AuditLog.objects.filter(
+                action_type='login',
+                created_at__gte=now - timedelta(days=30)
+            ).annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(count=Count('id'))
+            .order_by('day')
+        )
+        for r in login_by_day:
+            r['day'] = r['day'].strftime('%Y-%m-%d') if r['day'] else None
+
