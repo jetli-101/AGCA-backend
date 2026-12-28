@@ -292,3 +292,52 @@ class CompanyViewSet(viewsets.ModelViewSet):
         clients = companies.filter(is_client=True).count()
         prospects = companies.filter(is_client=False).count()
 
+        by_industry = list(
+            companies.exclude(industry='')
+            .values('industry')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        by_country = list(
+            companies.exclude(country='')
+            .values('country')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        by_size = list(
+            companies.exclude(size='')
+            .values('size')
+            .annotate(count=Count('id'))
+            .order_by('-count')
+        )
+
+        total_leads = Lead.objects.filter(company__isnull=False).count()
+        total_pipeline = float(
+            Lead.objects.filter(company__isnull=False).aggregate(total=Sum('estimated_value'))['total'] or 0
+        )
+
+        top_companies = list(
+            companies.annotate(
+                lead_count=Count('leads'),
+                pipeline=Sum('leads__estimated_value'),
+            )
+            .order_by('-lead_count')[:10]
+            .values('id', 'name', 'industry', 'lead_count', 'pipeline')
+        )
+        for c in top_companies:
+            c['id'] = str(c['id'])
+            c['pipeline'] = float(c['pipeline'] or 0)
+
+        return Response({
+            'total': total,
+            'clients': clients,
+            'prospects': prospects,
+            'total_leads': total_leads,
+            'total_pipeline': total_pipeline,
+            'by_industry': by_industry,
+            'by_country': by_country,
+            'by_size': by_size,
+            'top_companies': top_companies,
+        })
+
+
