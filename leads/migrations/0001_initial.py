@@ -14,3 +14,46 @@ class Migration(migrations.Migration):
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
+    operations = [
+        migrations.CreateModel(
+            name='LeadSource',
+            fields=[
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ('name', models.CharField(max_length=255)),
+                ('text_id', models.CharField(max_length=255, unique=True)),
+                ('description', models.CharField(blank=True, default='', max_length=500)),
+                ('is_active', models.BooleanField(default=True)),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+                ('updated_at', models.DateTimeField(auto_now=True)),
+            ],
+            options={
+                'db_table': 'lead_sources',
+                'ordering': ['name'],
+            },
+        ),
+        migrations.CreateModel(
+            name='LeadTag',
+            fields=[
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ('name', models.CharField(max_length=100, unique=True)),
+                ('color', models.CharField(default='#ea580c', max_length=7)),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+            ],
+            options={
+                'db_table': 'lead_tags',
+                'ordering': ['name'],
+            },
+        ),
+        migrations.CreateModel(
+            name='Lead',
+            fields=[
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ('first_name', models.CharField(max_length=255)),
+                ('last_name', models.CharField(max_length=255)),
+                ('email', models.EmailField(max_length=254, unique=True)),
+                ('phone', models.CharField(blank=True, default='', max_length=30)),
+                ('job_title', models.CharField(blank=True, default='', max_length=255)),
+                ('linkedin_url', models.URLField(blank=True, default='')),
+                ('company_name', models.CharField(blank=True, default='', max_length=255)),
+                ('company_website', models.URLField(blank=True, default='')),
+                ('company_size', models.CharField(blank=True, default='', max_length=50)),
