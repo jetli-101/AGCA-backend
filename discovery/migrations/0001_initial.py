@@ -6,3 +6,12 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+class Migration(migrations.Migration):
+
+    initial = True
+
+    dependencies = [
+        ('leads', '0003_client'),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
+    ]
+
