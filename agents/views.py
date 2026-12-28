@@ -142,3 +142,84 @@ class AgentInstanceViewSet(viewsets.ModelViewSet):
         return Response(AgentTaskSerializer(task).data, status=status.HTTP_201_CREATED)
 
 
+class AgentTaskViewSet(viewsets.ModelViewSet):
+    queryset = AgentTask.objects.select_related('agent', 'created_by')
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action in ('create',):
+            return AgentTaskCreateSerializer
+        return AgentTaskSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        agent_id = self.request.query_params.get('agent')
+        if agent_id:
+            qs = qs.filter(agent_id=agent_id)
+        status_filter = self.request.query_params.get('status')
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        return qs
+
+    @action(detail=True, methods=['post'])
+    def execute(self, request, pk=None):
+        task = self.get_object()
+        if task.status not in ('pending', 'failed'):
+            return Response(
+                {'error': f'Cannot execute task in {task.status} status'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        from .tasks import run_agent_task
+        run_agent_task.delay(str(task.id))
+        return Response({'status': 'queued', 'task_id': str(task.id)})
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        task = self.get_object()
+        if task.status in ('completed', 'cancelled'):
+            return Response(
+                {'error': f'Task already {task.status}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        task.status = 'cancelled'
+        task.save(update_fields=['status'])
+        return Response(AgentTaskSerializer(task).data)
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        qs = AgentTask.objects.all()
+        total = qs.count()
+        completed = qs.filter(status='completed').count()
+        failed = qs.filter(status='failed').count()
+        pending = qs.filter(status='pending').count()
+        in_progress = qs.filter(status='in_progress').count()
+
+        avg_duration = qs.filter(
+            duration_seconds__isnull=False,
+        ).aggregate(avg=Avg('duration_seconds'))['avg'] or 0
+
+        today_count = qs.filter(created_at__date=timezone.now().date()).count()
+
+        recent = list(
+            qs.order_by('-created_at')[:10].values(
+                'id', 'title', 'status', 'task_type', 'duration_seconds', 'created_at',
+                'agent__name',
+            )
+        )
+
+        return Response({
+            'total': total,
+            'completed': completed,
+            'failed': failed,
+            'pending': pending,
+            'in_progress': in_progress,
+            'avg_duration': round(avg_duration, 2),
+            'today_count': today_count,
+            'success_rate': round((completed / total) * 100, 1) if total else 0,
+            'recent': recent,
+        })
+
+
