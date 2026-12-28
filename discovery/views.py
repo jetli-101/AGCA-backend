@@ -105,3 +105,23 @@ class DiscoveredBusinessViewSet(viewsets.ModelViewSet):
         })
 
 
+class BuyingSignalViewSet(viewsets.ModelViewSet):
+    queryset = BuyingSignal.objects.select_related('business')
+    serializer_class = BuyingSignalSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        business_id = self.request.query_params.get('business')
+        if business_id:
+            qs = qs.filter(business_id=business_id)
+        signal_type = self.request.query_params.get('signal_type')
+        if signal_type:
+            qs = qs.filter(signal_type=signal_type)
+        return qs
+
+
+class WebsiteAnalysisViewSet(viewsets.ModelViewSet):
+    queryset = WebsiteAnalysis.objects.select_related('business')
+    serializer_class = WebsiteAnalysisSerializer
+    permission_classes = [IsAuthenticated]
