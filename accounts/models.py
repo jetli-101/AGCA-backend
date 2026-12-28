@@ -141,3 +141,58 @@ class UserRole(UUIDModel):
         return f"{self.user.email} -> {self.role.name}"
 
 
+class UserGroup(UUIDModel):
+    name = models.CharField(max_length=255)
+    text_id = models.CharField(max_length=255, unique=True)
+    description = models.CharField(max_length=500, blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    members = models.ManyToManyField(User, blank=True, related_name='groups_membership')
+    created_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='groups_created'
+    )
+    updated_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='groups_updated'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'user_groups'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+# --- AI Agent Permission Models ---
+
+class AgentType(UUIDModel):
+    name = models.CharField(max_length=255)
+    text_id = models.CharField(max_length=255, unique=True)
+    description = models.CharField(max_length=500, blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_types'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class AgentRole(UUIDModel):
+    """Maps AI agents to roles — controls what modules/data each agent can access."""
+    agent_type = models.ForeignKey(AgentType, on_delete=models.CASCADE, related_name='agent_roles')
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name='agent_roles')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_roles'
+        unique_together = [['agent_type', 'role']]
+
+    def __str__(self):
+        return f"{self.agent_type.name} -> {self.role.name}"
+
+
