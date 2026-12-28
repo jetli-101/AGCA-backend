@@ -223,3 +223,78 @@ class AgentTaskViewSet(viewsets.ModelViewSet):
         })
 
 
+class AgentLogViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = AgentLog.objects.select_related('agent', 'task')
+    serializer_class = AgentLogSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        agent_id = self.request.query_params.get('agent')
+        if agent_id:
+            qs = qs.filter(agent_id=agent_id)
+        level = self.request.query_params.get('level')
+        if level:
+            qs = qs.filter(level=level)
+        return qs
+
+
+@api_view(['POST'])
+@perm_classes([IsAuthenticated])
+def voice_chat(request):
+    """Process voice input text and return AI response."""
+    from .services.ai_service import call_ollama
+    text = request.data.get('text', '').strip()
+    if not text:
+        return Response({'error': 'No text provided'}, status=status.HTTP_400_BAD_REQUEST)
+
+    system_prompt = (
+        'You are the SmoothSurf AI Voice Assistant. You help the business owner manage their '
+        'AI-powered client acquisition platform. You can provide status updates on agents, '
+        'leads, discovery, and suggest actions. Keep responses conversational and under 3 sentences. '
+        'You are speaking out loud so be natural and brief.'
+    )
+
+    # Context-aware responses for common queries
+    text_lower = text.lower()
+    if any(w in text_lower for w in ['status', 'how are', 'what is happening', 'update']):
+        from .models import AgentInstance, AgentTask
+        agents = AgentInstance.objects.filter(is_active=True)
+        running = agents.filter(status='running').count()
+        total = agents.count()
+        tasks_today = AgentTask.objects.filter(created_at__date=timezone.now().date()).count()
+        completed = AgentTask.objects.filter(status='completed', created_at__date=timezone.now().date()).count()
+
+        from leads.models import Lead
+        total_leads = Lead.objects.count()
+        new_leads = Lead.objects.filter(status='new').count()
+
+        context = (
+            f'Current status: {running} of {total} agents are running. '
+            f'{tasks_today} tasks today, {completed} completed. '
+            f'{total_leads} total leads, {new_leads} new and unprocessed.'
+        )
+        prompt = f'{context}\n\nUser asked: {text}'
+    elif any(w in text_lower for w in ['run', 'start', 'launch', 'trigger', 'begin']):
+        from .tasks import ai_boss_orchestrate
+        ai_boss_orchestrate.delay()
+        return Response({
+            'response': 'Done. I have triggered the AI Boss to orchestrate all agents. '
+                        'They will start discovering businesses, analysing websites, and qualifying leads now.',
+            'action': 'ai_boss_triggered',
+        })
+    elif any(w in text_lower for w in ['discover', 'find', 'search', 'business']):
+        from .tasks import run_discovery_cycle
+        run_discovery_cycle.delay()
+        return Response({
+            'response': 'I have launched a discovery cycle. The agents are now searching for new businesses '
+                        'in our target markets. Results will appear in the Discovery section shortly.',
+            'action': 'discovery_triggered',
+        })
+    else:
+        prompt = text
+
+    response_text = call_ollama(prompt, system_prompt)
+    return Response({'response': response_text})
+
+
