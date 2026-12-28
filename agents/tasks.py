@@ -1,0 +1,70 @@
+import logging
+from celery import shared_task
+from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+# Import runners to register them
+import agents.services.runners  # noqa: F401
+from agents.services.engine import execute_task
+
+
+@shared_task(bind=True, max_retries=2, default_retry_delay=30)
+def run_agent_task(self, task_id: str):
+    from agents.models import AgentTask
+    try:
+        task = AgentTask.objects.select_related('agent', 'agent__agent_type').get(id=task_id)
+    except AgentTask.DoesNotExist:
+        logger.error(f'Task {task_id} not found')
+        return {'error': 'Task not found'}
+
+    try:
+        result = execute_task(task)
+        return {'status': 'completed', 'task_id': task_id, 'result': str(result)[:500]}
+    except Exception as e:
+        logger.error(f'Task {task_id} failed: {e}')
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=e)
+        return {'status': 'failed', 'task_id': task_id, 'error': str(e)[:200]}
+
+
+@shared_task
+def run_discovery_cycle():
+    """AI Boss scheduled task: run discovery across target markets."""
+    from agents.models import AgentInstance, AgentTask
+    from accounts.models import AgentType
+
+    scout = AgentInstance.objects.filter(
+        agent_type__name__icontains='discovery',
+        is_active=True,
+    ).first()
+
+    if not scout:
+        logger.info('No active Discovery Scout agent found')
+        return {'skipped': True, 'reason': 'No active discovery agent'}
+
+    markets = [
+        {'industry': 'Hotels & Hospitality', 'country': 'Uganda'},
+        {'industry': 'Healthcare', 'country': 'Kenya'},
+        {'industry': 'Real Estate', 'country': 'United Kingdom'},
+        {'industry': 'Restaurants & Food', 'country': 'United Arab Emirates'},
+        {'industry': 'Education & Training', 'country': 'Nigeria'},
+        {'industry': 'Retail & E-commerce', 'country': 'South Africa'},
+    ]
+
+    import random
+    market = random.choice(markets)
+
+    task = AgentTask.objects.create(
+        agent=scout,
+        title=f'Discover {market["industry"]} in {market["country"]}',
+        description=f'Automated discovery of {market["industry"]} businesses in {market["country"]}',
+        task_type='discovery',
+        priority='medium',
+        input_data=market,
+    )
+
+    run_agent_task.delay(str(task.id))
+    return {'task_id': str(task.id), 'market': market}
+
+
