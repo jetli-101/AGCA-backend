@@ -157,3 +157,50 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
+            name='ModuleRoleAuthorization',
+            fields=[
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ('subject', models.CharField(max_length=255)),
+                ('scopes', models.JSONField(default=list)),
+                ('actions', models.JSONField(blank=True, default=list)),
+                ('is_granted', models.BooleanField(default=True)),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+                ('updated_at', models.DateTimeField(auto_now=True)),
+                ('role', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='authorizations', to='accounts.role')),
+            ],
+            options={
+                'db_table': 'module_role_authorizations',
+                'ordering': ['subject'],
+                'unique_together': {('subject', 'role')},
+            },
+        ),
+        migrations.CreateModel(
+            name='AgentRole',
+            fields=[
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+                ('agent_type', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='agent_roles', to='accounts.agenttype')),
+                ('role', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='agent_roles', to='accounts.role')),
+            ],
+            options={
+                'db_table': 'agent_roles',
+                'unique_together': {('agent_type', 'role')},
+            },
+        ),
+        migrations.CreateModel(
+            name='UserRole',
+            fields=[
+                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
+                ('created_at', models.DateTimeField(auto_now_add=True)),
+                ('updated_at', models.DateTimeField(auto_now=True)),
+                ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='user_roles_created', to=settings.AUTH_USER_MODEL)),
+                ('role', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='role_users', to='accounts.role')),
+                ('updated_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='user_roles_updated', to=settings.AUTH_USER_MODEL)),
+                ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='user_roles', to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                'db_table': 'user_roles',
+                'unique_together': {('user', 'role')},
+            },
+        ),
+    ]
