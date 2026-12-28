@@ -110,3 +110,43 @@ class OutreachMessage(UUIDModel):
         return f"{self.channel}: {self.subject or 'No subject'} -> {self.recipient_name}"
 
 
+class FollowUp(UUIDModel):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('completed', 'Completed'),
+        ('skipped', 'Skipped'),
+        ('overdue', 'Overdue'),
+    ]
+
+    TYPE_CHOICES = [
+        ('email', 'Email'),
+        ('call', 'Call'),
+        ('meeting', 'Meeting'),
+        ('linkedin', 'LinkedIn'),
+        ('task', 'Task'),
+    ]
+
+    lead = models.ForeignKey(Lead, null=True, blank=True, on_delete=models.SET_NULL, related_name='follow_ups')
+    company = models.ForeignKey(Company, null=True, blank=True, on_delete=models.SET_NULL, related_name='follow_ups')
+    message = models.ForeignKey(OutreachMessage, null=True, blank=True, on_delete=models.SET_NULL, related_name='follow_ups')
+
+    follow_up_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='email')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    subject = models.CharField(max_length=500)
+    notes = models.TextField(blank=True, default='')
+    due_date = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    assigned_to = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='follow_ups')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='follow_ups_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'follow_ups'
+        ordering = ['due_date']
+
+    def __str__(self):
+        return f"{self.follow_up_type}: {self.subject}"
+
+
