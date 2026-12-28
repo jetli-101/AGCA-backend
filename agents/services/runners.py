@@ -212,3 +212,76 @@ def run_proposal_writer(agent, task):
     return proposal_data
 
 
+@register_runner('follow-up agent')
+def run_followup_manager(agent, task):
+    from outreach.models import FollowUp
+    from django.utils import timezone as tz
+
+    overdue = FollowUp.objects.filter(
+        status='pending',
+        due_date__lt=tz.now()
+    ).select_related('lead')[:10]
+
+    actions = []
+    for fu in overdue:
+        if fu.lead and fu.lead.email:
+            prompt = (
+                f'Write a brief follow-up email for:\n'
+                f'Contact: {fu.lead.first_name} {fu.lead.last_name}\n'
+                f'Company: {fu.lead.company_name}\n'
+                f'Previous follow-up type: {fu.follow_up_type}\n'
+                f'Notes: {fu.notes}'
+            )
+            email = call_ollama(prompt, 'Write concise, friendly follow-up emails. Keep under 100 words.')
+            actions.append({
+                'follow_up_id': str(fu.id),
+                'lead': fu.lead.company_name,
+                'email_draft': email,
+            })
+
+    return {'overdue_count': overdue.count(), 'actions': actions}
+
+
+@register_runner('lead qualification agent')
+def run_lead_qualifier(agent, task):
+    from leads.models import Lead
+
+    unscored = Lead.objects.filter(score__lte=0, status='new').order_by('-created_at')[:10]
+
+    scored = []
+    for lead in unscored:
+        prompt = (
+            f'Score this lead 0-100 for SmoothSurf Technologies (digital solutions company):\n'
+            f'Name: {lead.first_name} {lead.last_name}\nCompany: {lead.company_name}\n'
+            f'Industry: {lead.industry}\nCountry: {lead.country}\n'
+            f'Source: {lead.source}\n\n'
+            f'Return JSON with: score (0-100), priority (urgent/high/medium/low), reason.'
+        )
+        result = call_ollama_json(prompt, 'You are a lead scoring expert. Score leads for a technology services company.')
+        if result.get('score'):
+            lead.score = min(100, max(0, int(result['score'])))
+            lead.priority = result.get('priority', 'medium')[:10]
+            lead.save(update_fields=['score', 'priority'])
+            scored.append({'lead': f'{lead.first_name} {lead.last_name}', 'score': lead.score, 'priority': lead.priority})
+
+    return {'leads_scored': len(scored), 'results': scored}
+
+
+@register_runner('outreach generation agent')
+def run_sms_outreach(agent, task):
+    input_data = task.input_data or {}
+    phone = input_data.get('phone')
+    message = input_data.get('message')
+
+    if not phone:
+        return {'error': 'No phone number provided'}
+
+    if not message:
+        context = input_data.get('context', 'technology services')
+        message = call_ollama(
+            f'Write a short SMS (max 160 chars) for outreach about {context}. From SmoothSurf Technologies.',
+            'Write very concise SMS messages. Max 160 characters.'
+        )[:160]
+
+    result = send_sms(phone, message)
+    return {'phone': phone, 'message': message, 'result': result}
