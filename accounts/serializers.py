@@ -194,3 +194,71 @@ class UserGroupDetailSerializer(serializers.ModelSerializer):
         return obj.members.count()
 
 
+# --- Agent Permissions ---
+
+class AgentTypeSerializer(serializers.ModelSerializer):
+    permissions = serializers.SerializerMethodField()
+    roles = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AgentType
+        fields = ['id', 'name', 'text_id', 'description', 'is_active', 'permissions', 'roles', 'created_at', 'updated_at']
+
+    def get_permissions(self, obj):
+        return AgentPermissionSerializer(obj.permissions.all(), many=True).data
+
+    def get_roles(self, obj):
+        return [
+            {'id': str(ar.role.id), 'name': ar.role.name, 'text_id': ar.role.text_id}
+            for ar in obj.agent_roles.select_related('role').all()
+        ]
+
+
+class AgentTypeListSerializer(serializers.ModelSerializer):
+    permission_count = serializers.SerializerMethodField()
+    role_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AgentType
+        fields = ['id', 'name', 'text_id', 'description', 'is_active', 'permission_count', 'role_count']
+
+    def get_permission_count(self, obj):
+        return obj.permissions.count()
+
+    def get_role_count(self, obj):
+        return obj.agent_roles.count()
+
+
+class AgentPermissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentPermission
+        fields = ['id', 'agent_type', 'permission', 'resource', 'is_granted', 'requires_approval', 'description']
+
+
+class AgentRoleSerializer(serializers.ModelSerializer):
+    role_name = serializers.CharField(source='role.name', read_only=True)
+    agent_type_name = serializers.CharField(source='agent_type.name', read_only=True)
+
+    class Meta:
+        model = AgentRole
+        fields = ['id', 'agent_type', 'agent_type_name', 'role', 'role_name']
+
+
+# --- Audit Logs ---
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    user_email = serializers.CharField(source='user.email', read_only=True, default=None)
+    user_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AuditLog
+        fields = [
+            'id', 'user', 'user_email', 'user_name', 'action_type',
+            'entity_name', 'entity_id', 'description', 'ip_address',
+            'user_agent', 'old_values', 'new_values', 'created_at',
+        ]
+
+    def get_user_name(self, obj):
+        if obj.user:
+            return f"{obj.user.first_name} {obj.user.last_name}".strip() or obj.user.email
+        return 'System'
