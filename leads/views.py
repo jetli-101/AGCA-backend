@@ -225,3 +225,28 @@ class LeadViewSet(viewsets.ModelViewSet):
         })
 
 
+class LeadSourceViewSet(viewsets.ModelViewSet):
+    queryset = LeadSource.objects.all()
+    serializer_class = LeadSourceSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+
+class LeadTagViewSet(viewsets.ModelViewSet):
+    queryset = LeadTag.objects.all()
+    serializer_class = LeadTagSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = None
+
+
+class LeadActivityViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = LeadActivitySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        lead_id = self.kwargs.get('lead_pk')
+        if lead_id:
+            return LeadActivity.objects.filter(lead_id=lead_id).select_related('performed_by')
+        return LeadActivity.objects.none()
+
+
