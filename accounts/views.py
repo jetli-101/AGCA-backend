@@ -505,3 +505,79 @@ class AgentTypeViewSet(viewsets.ModelViewSet):
 
 # --- Audit Logs ---
 
+class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = AuditLog.objects.select_related('user').all()
+    serializer_class = AuditLogSerializer
+    permission_classes = [IsAuthenticated]
+    search_fields = ['action_type', 'entity_name', 'description', 'user__email']
+    filterset_fields = ['action_type', 'entity_name']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        action_type = self.request.query_params.get('action_type')
+        entity_name = self.request.query_params.get('entity_name')
+        user_id = self.request.query_params.get('user_id')
+        date_from = self.request.query_params.get('date_from')
+        date_to = self.request.query_params.get('date_to')
+        if action_type:
+            qs = qs.filter(action_type=action_type)
+        if entity_name:
+            qs = qs.filter(entity_name__icontains=entity_name)
+        if user_id:
+            qs = qs.filter(user_id=user_id)
+        if date_from:
+            qs = qs.filter(created_at__gte=date_from)
+        if date_to:
+            qs = qs.filter(created_at__lte=date_to)
+        return qs
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        now = timezone.now()
+        today = now.date()
+        total = AuditLog.objects.count()
+        today_count = AuditLog.objects.filter(created_at__date=today).count()
+        week_count = AuditLog.objects.filter(created_at__gte=today - timedelta(days=7)).count()
+        month_count = AuditLog.objects.filter(created_at__gte=today - timedelta(days=30)).count()
+        by_action = list(AuditLog.objects.values('action_type').annotate(count=Count('id')).order_by('-count'))
+        by_entity = list(AuditLog.objects.values('entity_name').annotate(count=Count('id')).order_by('-count')[:10])
+
+        activity_by_day = list(
+            AuditLog.objects.filter(created_at__gte=now - timedelta(days=30))
+            .annotate(day=TruncDate('created_at'))
+            .values('day')
+            .annotate(count=Count('id'))
+            .order_by('day')
+        )
+        for r in activity_by_day:
+            r['day'] = r['day'].strftime('%Y-%m-%d') if r['day'] else None
+
+        top_users = list(
+            AuditLog.objects.filter(user__isnull=False)
+            .values('user__email', 'user__first_name', 'user__last_name')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        for u in top_users:
+            name = f"{u.pop('user__first_name', '')} {u.pop('user__last_name', '')}".strip()
+            u['user_name'] = name or u.get('user__email', 'Unknown')
+            u['user_email'] = u.pop('user__email', '')
+
+        unique_users = AuditLog.objects.filter(user__isnull=False).values('user').distinct().count()
+        unique_entities = AuditLog.objects.values('entity_name').distinct().count()
+
+        return Response({
+            'success': True,
+            'data': {
+                'total': total,
+                'today': today_count,
+                'this_week': week_count,
+                'this_month': month_count,
+                'unique_users': unique_users,
+                'unique_entities': unique_entities,
+                'by_action': by_action,
+                'by_entity': by_entity,
+                'activity_by_day': activity_by_day,
+                'top_users': top_users,
+            }
+        })
