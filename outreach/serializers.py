@@ -146,3 +146,59 @@ class FollowUpSerializer(serializers.ModelSerializer):
         return obj.assigned_to.full_name if obj.assigned_to else None
 
 
+class ProposalListSerializer(serializers.ModelSerializer):
+    lead_name = serializers.SerializerMethodField()
+    company_name = serializers.SerializerMethodField()
+    client_name = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Proposal
+        fields = [
+            'id', 'title', 'lead', 'lead_name', 'company', 'company_name',
+            'client', 'client_name', 'proposal_type', 'status', 'complexity',
+            'estimated_value', 'currency', 'estimated_timeline',
+            'generated_by_agent', 'sent_at', 'expires_at',
+            'created_by', 'created_by_name', 'created_at', 'updated_at',
+        ]
+
+    def get_lead_name(self, obj):
+        return obj.lead.full_name if obj.lead else None
+
+    def get_company_name(self, obj):
+        return obj.company.name if obj.company else None
+
+    def get_client_name(self, obj):
+        return obj.client.company.name if obj.client else None
+
+    def get_created_by_name(self, obj):
+        return obj.created_by.full_name if obj.created_by else None
+
+
+class ProposalDetailSerializer(ProposalListSerializer):
+    approved_by_name = serializers.SerializerMethodField()
+
+    class Meta(ProposalListSerializer.Meta):
+        fields = ProposalListSerializer.Meta.fields + [
+            'client_background', 'business_problem', 'proposed_solution',
+            'recommended_technology', 'functional_requirements', 'key_features',
+            'implementation_phases', 'business_benefits', 'assumptions', 'notes',
+            'accepted_at', 'rejected_at', 'approved_by', 'approved_by_name',
+            'updated_by',
+        ]
+
+    def get_approved_by_name(self, obj):
+        return obj.approved_by.full_name if obj.approved_by else None
+
+
+class ProposalCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Proposal
+        fields = [
+            'title', 'lead', 'company', 'client', 'proposal_type', 'status',
+            'client_background', 'business_problem', 'proposed_solution',
+            'recommended_technology', 'functional_requirements', 'key_features',
+            'implementation_phases', 'business_benefits', 'complexity',
+            'estimated_timeline', 'estimated_value', 'currency',
+            'assumptions', 'notes', 'expires_at',
+        ]
