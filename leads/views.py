@@ -17,3 +17,57 @@ from .serializers import (
 from accounts.models import AuditLog
 
 
+class LeadViewSet(viewsets.ModelViewSet):
+    queryset = Lead.objects.select_related('source', 'assigned_to', 'created_by', 'updated_by').prefetch_related('tags')
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action == 'create':
+            return LeadCreateSerializer
+        if self.action in ('update', 'partial_update'):
+            return LeadUpdateSerializer
+        if self.action == 'retrieve':
+            return LeadDetailSerializer
+        return LeadListSerializer
+
+    def perform_create(self, serializer):
+        lead = serializer.save(created_by=self.request.user, updated_by=self.request.user)
+        LeadActivity.objects.create(
+            lead=lead, activity_type='system', title='Lead created',
+            description=f'Lead created by {self.request.user.full_name}',
+            performed_by=self.request.user,
+        )
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='Lead',
+            entity_id=str(lead.id), description=f'Created lead: {lead.full_name}',
+            request=self.request,
+        )
+
+    def perform_update(self, serializer):
+        old_status = serializer.instance.status
+        old_assigned = serializer.instance.assigned_to_id
+        lead = serializer.save(updated_by=self.request.user)
+
+        if lead.status != old_status:
+            LeadActivity.objects.create(
+                lead=lead, activity_type='status_change',
+                title=f'Status changed to {lead.get_status_display()}',
+                description=f'Changed from {old_status} to {lead.status}',
+                performed_by=self.request.user,
+                metadata={'old_status': old_status, 'new_status': lead.status},
+            )
+
+        if lead.assigned_to_id != old_assigned:
+            name = lead.assigned_to.full_name if lead.assigned_to else 'Unassigned'
+            LeadActivity.objects.create(
+                lead=lead, activity_type='assignment',
+                title=f'Assigned to {name}',
+                performed_by=self.request.user,
+            )
+
+        AuditLog.log(
+            user=self.request.user, action_type='update', entity_name='Lead',
+            entity_id=str(lead.id), description=f'Updated lead: {lead.full_name}',
+            request=self.request,
+        )
+
