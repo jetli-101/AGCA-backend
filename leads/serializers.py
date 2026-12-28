@@ -194,3 +194,47 @@ class LeadDetailSerializer(serializers.ModelSerializer):
         return LeadActivitySerializer(obj.activities.all()[:20], many=True).data
 
 
+class LeadCreateSerializer(serializers.ModelSerializer):
+    tag_ids = serializers.ListField(child=serializers.UUIDField(), required=False, write_only=True)
+
+    class Meta:
+        model = Lead
+        fields = [
+            'first_name', 'last_name', 'email', 'phone', 'job_title', 'linkedin_url',
+            'company', 'company_name', 'company_website', 'company_size', 'industry', 'country', 'city',
+            'status', 'priority', 'score', 'source', 'assigned_to',
+            'estimated_value', 'currency', 'notes',
+            'next_follow_up', 'tag_ids',
+        ]
+
+    def create(self, validated_data):
+        tag_ids = validated_data.pop('tag_ids', [])
+        lead = Lead.objects.create(**validated_data)
+        if tag_ids:
+            lead.tags.set(tag_ids)
+        return lead
+
+
+class LeadUpdateSerializer(serializers.ModelSerializer):
+    tag_ids = serializers.ListField(child=serializers.UUIDField(), required=False, write_only=True)
+
+    class Meta:
+        model = Lead
+        fields = [
+            'first_name', 'last_name', 'email', 'phone', 'job_title', 'linkedin_url',
+            'company', 'company_name', 'company_website', 'company_size', 'industry', 'country', 'city',
+            'status', 'priority', 'score', 'source', 'assigned_to',
+            'estimated_value', 'currency', 'notes', 'lost_reason',
+            'next_follow_up', 'tag_ids',
+        ]
+
+    def update(self, instance, validated_data):
+        tag_ids = validated_data.pop('tag_ids', None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if tag_ids is not None:
+            instance.tags.set(tag_ids)
+        return instance
+
+
