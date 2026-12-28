@@ -127,3 +127,38 @@ class CampaignViewSet(viewsets.ModelViewSet):
         })
 
 
+class OutreachMessageViewSet(viewsets.ModelViewSet):
+    queryset = OutreachMessage.objects.select_related('campaign', 'lead', 'company', 'sent_by')
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action in ('create',):
+            return OutreachMessageCreateSerializer
+        return OutreachMessageListSerializer
+
+    def perform_create(self, serializer):
+        msg = serializer.save(sent_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='OutreachMessage',
+            entity_id=str(msg.id), description=f'Created outreach message: {msg.subject}',
+            request=self.request,
+        )
+
+    @action(detail=True, methods=['post'])
+    def mark_sent(self, request, pk=None):
+        msg = self.get_object()
+        msg.status = 'sent'
+        msg.sent_at = timezone.now()
+        msg.sent_by = request.user
+        msg.save()
+        return Response(OutreachMessageListSerializer(msg).data)
+
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='OutreachMessage',
+            entity_id=str(instance.id), description=f'Deleted outreach message: {instance.subject}',
+            request=self.request,
+        )
+        instance.delete()
+
+
