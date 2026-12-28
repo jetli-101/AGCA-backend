@@ -294,3 +294,32 @@ class Command(BaseCommand):
             ],
         }
 
+        count = 0
+        for agent_text_id, perms in permissions_map.items():
+            agent_type = AgentType.objects.get(text_id=agent_text_id)
+            for permission, resource, requires_approval, description in perms:
+                AgentPermission.objects.update_or_create(
+                    agent_type=agent_type, permission=permission, resource=resource,
+                    defaults={'requires_approval': requires_approval, 'description': description, 'is_granted': True}
+                )
+                count += 1
+        self.stdout.write(f'  Agent permissions: {count}')
+
+    def seed_admin_user(self):
+        admin_role = Role.objects.get(text_id='SystemAdmin')
+        user, created = User.objects.get_or_create(
+            email='admin@smoothsurf.com',
+            defaults={
+                'username': 'admin',
+                'first_name': 'System',
+                'last_name': 'Admin',
+                'is_staff': True,
+                'is_superuser': True,
+            }
+        )
+        if created:
+            user.set_password('admin123')
+            user.save()
+            self.stdout.write('  Admin user created: admin@smoothsurf.com / admin123')
+        UserRole.objects.get_or_create(user=user, role=admin_role)
+        self.stdout.write('  Admin user has SystemAdmin role')
