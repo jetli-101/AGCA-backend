@@ -145,3 +145,52 @@ class LeadListSerializer(serializers.ModelSerializer):
         return None
 
 
+class LeadDetailSerializer(serializers.ModelSerializer):
+    full_name = serializers.ReadOnlyField()
+    source_name = serializers.CharField(source='source.name', read_only=True, default=None)
+    assigned_to_name = serializers.SerializerMethodField()
+    company_obj = serializers.SerializerMethodField()
+    tags = LeadTagSerializer(many=True, read_only=True)
+    activities = serializers.SerializerMethodField()
+    created_by_name = serializers.SerializerMethodField()
+    updated_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Lead
+        fields = [
+            'id', 'first_name', 'last_name', 'full_name', 'email', 'phone',
+            'job_title', 'linkedin_url',
+            'company', 'company_name', 'company_obj', 'company_website', 'company_size', 'industry', 'country', 'city',
+            'status', 'priority', 'score', 'source', 'source_name',
+            'assigned_to', 'assigned_to_name', 'tags',
+            'estimated_value', 'currency', 'converted_at', 'lost_reason',
+            'notes', 'last_contacted_at', 'next_follow_up',
+            'activities',
+            'created_by', 'created_by_name', 'updated_by', 'updated_by_name',
+            'created_at', 'updated_at',
+        ]
+
+    def get_assigned_to_name(self, obj):
+        if obj.assigned_to:
+            return obj.assigned_to.full_name
+        return None
+
+    def get_company_obj(self, obj):
+        if obj.company:
+            return {'id': str(obj.company.id), 'name': obj.company.name}
+        return None
+
+    def get_created_by_name(self, obj):
+        if obj.created_by:
+            return obj.created_by.full_name
+        return None
+
+    def get_updated_by_name(self, obj):
+        if obj.updated_by:
+            return obj.updated_by.full_name
+        return None
+
+    def get_activities(self, obj):
+        return LeadActivitySerializer(obj.activities.all()[:20], many=True).data
+
+
