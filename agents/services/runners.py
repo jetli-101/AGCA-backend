@@ -163,3 +163,52 @@ def run_email_crafter(agent, task):
     return {'email': email_content, 'sent': False}
 
 
+@register_runner('proposal generation agent')
+def run_proposal_writer(agent, task):
+    input_data = task.input_data or {}
+
+    context = input_data.get('context', '')
+    if not context and input_data.get('lead_id'):
+        from leads.models import Lead
+        try:
+            lead = Lead.objects.get(id=input_data['lead_id'])
+            context = (
+                f'Client: {lead.company_name}\nIndustry: {lead.industry}\n'
+                f'Country: {lead.country}\nContact: {lead.first_name} {lead.last_name}'
+            )
+        except Lead.DoesNotExist:
+            pass
+
+    prompt = (
+        f'Generate a detailed business proposal for SmoothSurf Technologies:\n{context}\n\n'
+        f'Return JSON with: title, client_background, business_problem, proposed_solution, '
+        f'recommended_technology, functional_requirements (list), key_features (list), '
+        f'implementation_phases (list of {{phase, description, duration}}), business_benefits (list), '
+        f'estimated_timeline, estimated_value (number in USD).'
+    )
+
+    proposal_data = call_ollama_json(
+        prompt,
+        'You are a senior solutions architect at SmoothSurf Technologies. Generate detailed, professional proposals.'
+    )
+
+    if proposal_data and input_data.get('auto_create'):
+        from outreach.models import Proposal
+        Proposal.objects.create(
+            title=proposal_data.get('title', 'AI-Generated Proposal')[:200],
+            proposal_type=input_data.get('proposal_type', 'web_development'),
+            client_background=proposal_data.get('client_background', '')[:2000],
+            business_problem=proposal_data.get('business_problem', '')[:2000],
+            proposed_solution=proposal_data.get('proposed_solution', '')[:3000],
+            recommended_technology=proposal_data.get('recommended_technology', '')[:2000],
+            key_features=str(proposal_data.get('key_features', []))[:2000],
+            implementation_phases=str(proposal_data.get('implementation_phases', []))[:3000],
+            business_benefits=str(proposal_data.get('business_benefits', []))[:2000],
+            estimated_timeline=proposal_data.get('estimated_timeline', '8-12 weeks')[:100],
+            estimated_value=proposal_data.get('estimated_value', 10000),
+            generated_by_agent=True,
+        )
+
+    return proposal_data
+
+
