@@ -72,3 +72,76 @@ class CompanyDetailSerializer(serializers.ModelSerializer):
         return obj.updated_by.full_name if obj.updated_by else None
 
 
+class CompanyCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Company
+        fields = [
+            'name', 'website', 'industry', 'size', 'description',
+            'logo_url', 'linkedin_url', 'phone', 'email',
+            'address', 'city', 'state', 'country',
+            'annual_revenue', 'currency', 'founded_year', 'technologies',
+            'is_active', 'is_client',
+        ]
+
+
+class LeadSourceSerializer(serializers.ModelSerializer):
+    lead_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LeadSource
+        fields = ['id', 'name', 'text_id', 'description', 'is_active', 'lead_count', 'created_at', 'updated_at']
+
+    def get_lead_count(self, obj):
+        return obj.leads.count()
+
+
+class LeadTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LeadTag
+        fields = ['id', 'name', 'color', 'created_at']
+
+
+class LeadActivitySerializer(serializers.ModelSerializer):
+    performed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = LeadActivity
+        fields = ['id', 'lead', 'activity_type', 'title', 'description', 'metadata', 'performed_by', 'performed_by_name', 'created_at']
+        read_only_fields = ['id', 'performed_by', 'performed_by_name', 'created_at']
+
+    def get_performed_by_name(self, obj):
+        if obj.performed_by:
+            return obj.performed_by.full_name
+        return 'System'
+
+
+class LeadListSerializer(serializers.ModelSerializer):
+    full_name = serializers.ReadOnlyField()
+    source_name = serializers.CharField(source='source.name', read_only=True, default=None)
+    assigned_to_name = serializers.SerializerMethodField()
+    company_obj = serializers.SerializerMethodField()
+    tags = LeadTagSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Lead
+        fields = [
+            'id', 'first_name', 'last_name', 'full_name', 'email', 'phone',
+            'company', 'company_name', 'company_obj', 'job_title', 'industry', 'country', 'city',
+            'status', 'priority', 'score', 'source', 'source_name',
+            'assigned_to', 'assigned_to_name', 'tags',
+            'estimated_value', 'currency',
+            'last_contacted_at', 'next_follow_up',
+            'created_at', 'updated_at',
+        ]
+
+    def get_assigned_to_name(self, obj):
+        if obj.assigned_to:
+            return obj.assigned_to.full_name
+        return None
+
+    def get_company_obj(self, obj):
+        if obj.company:
+            return {'id': str(obj.company.id), 'name': obj.company.name}
+        return None
+
+
