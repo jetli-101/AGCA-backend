@@ -196,3 +196,75 @@ class AgentRole(UUIDModel):
         return f"{self.agent_type.name} -> {self.role.name}"
 
 
+class AgentPermission(UUIDModel):
+    """Fine-grained permissions for what an AI agent can do."""
+    agent_type = models.ForeignKey(AgentType, on_delete=models.CASCADE, related_name='permissions')
+    permission = models.CharField(max_length=255)
+    resource = models.CharField(max_length=255, blank=True, default='*')
+    is_granted = models.BooleanField(default=True)
+    requires_approval = models.BooleanField(default=False)
+    description = models.CharField(max_length=500, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_permissions'
+        unique_together = [['agent_type', 'permission', 'resource']]
+        ordering = ['agent_type', 'permission']
+
+    def __str__(self):
+        prefix = "[APPROVAL] " if self.requires_approval else ""
+        return f"{prefix}{self.agent_type.name}: {self.permission} on {self.resource}"
+
+
+class AuditLog(UUIDModel):
+    ACTION_CHOICES = [
+        ('create', 'Create'),
+        ('update', 'Update'),
+        ('delete', 'Delete'),
+        ('login', 'Login'),
+        ('logout', 'Logout'),
+        ('password_change', 'Password Change'),
+        ('role_change', 'Role Change'),
+        ('permission_change', 'Permission Change'),
+        ('export', 'Export'),
+        ('system', 'System'),
+    ]
+
+    user = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='audit_logs'
+    )
+    action_type = models.CharField(max_length=50, choices=ACTION_CHOICES)
+    entity_name = models.CharField(max_length=255)
+    entity_id = models.CharField(max_length=255, blank=True, default='')
+    description = models.TextField(blank=True, default='')
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.TextField(blank=True, default='')
+    old_values = models.JSONField(null=True, blank=True)
+    new_values = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'audit_logs'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        actor = self.user.email if self.user else 'System'
+        return f"[{self.action_type}] {actor} - {self.entity_name}"
+
+    @classmethod
+    def log(cls, user=None, action_type='system', entity_name='', entity_id='',
+            description='', request=None, old_values=None, new_values=None):
+        ip_address = None
+        user_agent = ''
+        if request:
+            ip_address = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR', ''))
+            if ip_address and ',' in ip_address:
+                ip_address = ip_address.split(',')[0].strip()
+            user_agent = request.META.get('HTTP_USER_AGENT', '')
+        return cls.objects.create(
+            user=user, action_type=action_type, entity_name=entity_name,
+            entity_id=str(entity_id), description=description,
+            ip_address=ip_address, user_agent=user_agent,
+            old_values=old_values, new_values=new_values,
+        )
