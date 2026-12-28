@@ -395,3 +395,39 @@ def get_all_system_authorizations(request):
     return Response({'success': True, 'data': tree})
 
 
+@api_view(['PATCH'])
+@permission_classes([IsAuthenticated])
+def update_role_authorizations(request, role_id):
+    data = request.data
+    if 'text_id' in data:
+        subject = data.get('text_id')
+        scopes = data.get('scopes')
+        is_granted = data.get('is_granted')
+        updates = {}
+        if scopes is not None:
+            updates['scopes'] = scopes
+        if is_granted is not None:
+            updates['is_granted'] = is_granted
+        obj, _ = ModuleRoleAuthorization.objects.update_or_create(
+            subject=subject, role_id=role_id,
+            defaults=updates
+        )
+        return Response({'success': True, 'message': 'Authorization updated', 'data': ModuleRoleAuthorizationSerializer(obj).data})
+
+    authorizations_data = data.get('authorizations', [])
+    results = []
+    for auth_data in authorizations_data:
+        subject = auth_data.get('subject')
+        scopes = auth_data.get('scopes', [])
+        actions = auth_data.get('actions', [])
+        is_granted = auth_data.get('is_granted', True)
+        obj, _ = ModuleRoleAuthorization.objects.update_or_create(
+            subject=subject, role_id=role_id,
+            defaults={'scopes': scopes, 'actions': actions, 'is_granted': is_granted}
+        )
+        results.append(ModuleRoleAuthorizationSerializer(obj).data)
+    return Response({'success': True, 'data': results})
+
+
+# --- User Groups ---
+
