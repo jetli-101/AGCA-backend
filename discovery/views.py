@@ -13,3 +13,46 @@ from .serializers import (
 from accounts.models import AuditLog
 
 
+class DiscoveredBusinessViewSet(viewsets.ModelViewSet):
+    queryset = DiscoveredBusiness.objects.select_related('created_by', 'company')
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'update', 'partial_update'):
+            return DiscoveredBusinessCreateUpdateSerializer
+        if self.action == 'retrieve':
+            return DiscoveredBusinessDetailSerializer
+        return DiscoveredBusinessListSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        country = self.request.query_params.get('country')
+        if country:
+            qs = qs.filter(country__icontains=country)
+        industry = self.request.query_params.get('industry')
+        if industry:
+            qs = qs.filter(industry__icontains=industry)
+        status = self.request.query_params.get('status')
+        if status:
+            qs = qs.filter(status=status)
+        min_score = self.request.query_params.get('min_score')
+        if min_score:
+            qs = qs.filter(opportunity_score__gte=int(min_score))
+        return qs
+
+    def perform_create(self, serializer):
+        biz = serializer.save(created_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='DiscoveredBusiness',
+            entity_id=str(biz.id), description=f'Discovered business: {biz.name}',
+            request=self.request,
+        )
+
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='DiscoveredBusiness',
+            entity_id=str(instance.id), description=f'Deleted discovery: {instance.name}',
+            request=self.request,
+        )
+        instance.delete()
+
