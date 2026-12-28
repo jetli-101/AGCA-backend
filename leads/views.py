@@ -250,3 +250,45 @@ class LeadActivityViewSet(viewsets.ReadOnlyModelViewSet):
         return LeadActivity.objects.none()
 
 
+class CompanyViewSet(viewsets.ModelViewSet):
+    queryset = Company.objects.all()
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'update', 'partial_update'):
+            return CompanyCreateUpdateSerializer
+        if self.action == 'retrieve':
+            return CompanyDetailSerializer
+        return CompanyListSerializer
+
+    def perform_create(self, serializer):
+        company = serializer.save(created_by=self.request.user, updated_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='create', entity_name='Company',
+            entity_id=str(company.id), description=f'Created company: {company.name}',
+            request=self.request,
+        )
+
+    def perform_update(self, serializer):
+        company = serializer.save(updated_by=self.request.user)
+        AuditLog.log(
+            user=self.request.user, action_type='update', entity_name='Company',
+            entity_id=str(company.id), description=f'Updated company: {company.name}',
+            request=self.request,
+        )
+
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='Company',
+            entity_id=str(instance.id), description=f'Deleted company: {instance.name}',
+            request=self.request,
+        )
+        instance.delete()
+
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        companies = Company.objects.all()
+        total = companies.count()
+        clients = companies.filter(is_client=True).count()
+        prospects = companies.filter(is_client=False).count()
+
