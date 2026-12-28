@@ -60,3 +60,55 @@ class DiscoveredBusiness(UUIDModel):
         return f"{self.name} ({self.country})"
 
 
+class BuyingSignal(UUIDModel):
+    SIGNAL_TYPES = [
+        ('hiring', 'Hiring Tech Staff'),
+        ('funding', 'Received Funding'),
+        ('expansion', 'Business Expansion'),
+        ('rfp', 'Request for Proposal'),
+        ('digital_transformation', 'Digital Transformation'),
+        ('new_product', 'New Product Launch'),
+        ('technology_partner', 'Seeking Tech Partner'),
+        ('tender', 'Public Tender'),
+        ('operational_challenge', 'Operational Challenge'),
+        ('other', 'Other'),
+    ]
+    CONFIDENCE_CHOICES = [
+        ('high', 'High'),
+        ('medium', 'Medium'),
+        ('low', 'Low'),
+    ]
+
+    business = models.ForeignKey(DiscoveredBusiness, on_delete=models.CASCADE, related_name='buying_signals')
+    signal_type = models.CharField(max_length=30, choices=SIGNAL_TYPES)
+    confidence = models.CharField(max_length=10, choices=CONFIDENCE_CHOICES, default='medium')
+    description = models.TextField()
+    source_url = models.URLField(max_length=1000, blank=True, default='')
+    detected_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'buying_signals'
+        ordering = ['-detected_at']
+
+    def __str__(self):
+        return f"{self.business.name}: {self.signal_type}"
+
+
+class WebsiteAnalysis(UUIDModel):
+    business = models.OneToOneField(DiscoveredBusiness, on_delete=models.CASCADE, related_name='website_analysis')
+    url = models.URLField(max_length=500)
+    is_responsive = models.BooleanField(default=True)
+    has_ssl = models.BooleanField(default=True)
+    has_broken_links = models.BooleanField(default=False)
+    performance_score = models.IntegerField(default=0)
+    design_quality = models.CharField(max_length=20, choices=[('modern', 'Modern'), ('dated', 'Dated'), ('poor', 'Poor')], default='modern')
+    missing_features = models.JSONField(default=list, blank=True)
+    findings = models.TextField(blank=True, default='')
+    analysed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'website_analyses'
+        verbose_name_plural = 'Website analyses'
+
+    def __str__(self):
+        return f"Analysis: {self.business.name}"
