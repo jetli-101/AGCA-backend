@@ -66,3 +66,47 @@ class DealViewSet(viewsets.ModelViewSet):
                 metadata={'old_value': str(old_value), 'new_value': str(deal.value)},
             )
 
+        AuditLog.log(
+            user=self.request.user, action_type='update', entity_name='Deal',
+            entity_id=str(deal.id), description=f'Updated deal: {deal.title}',
+            request=self.request,
+        )
+
+    def perform_destroy(self, instance):
+        AuditLog.log(
+            user=self.request.user, action_type='delete', entity_name='Deal',
+            entity_id=str(instance.id), description=f'Deleted deal: {instance.title}',
+            request=self.request,
+        )
+        instance.delete()
+
+    @action(detail=True, methods=['post'])
+    def move_stage(self, request, pk=None):
+        deal = self.get_object()
+        stage_id = request.data.get('stage_id')
+        if not stage_id:
+            return Response({'error': 'stage_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            new_stage = PipelineStage.objects.get(id=stage_id)
+        except PipelineStage.DoesNotExist:
+            return Response({'error': 'Stage not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        old_stage = deal.stage
+        deal.stage = new_stage
+        deal.probability = new_stage.probability
+        if new_stage.is_won:
+            deal.actual_close_date = timezone.now().date()
+        elif new_stage.is_lost:
+            deal.actual_close_date = timezone.now().date()
+        deal.updated_by = request.user
+        deal.save()
+
+        DealActivity.objects.create(
+            deal=deal, activity_type='stage_change',
+            title=f'Moved from {old_stage.name} to {new_stage.name}',
+            performed_by=request.user,
+            metadata={'old_stage': str(old_stage.id), 'new_stage': str(new_stage.id)},
+        )
+
+        return Response(DealDetailSerializer(deal).data)
+
