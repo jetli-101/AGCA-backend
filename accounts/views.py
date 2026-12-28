@@ -431,3 +431,77 @@ def update_role_authorizations(request, role_id):
 
 # --- User Groups ---
 
+class UserGroupViewSet(viewsets.ModelViewSet):
+    queryset = UserGroup.objects.all()
+    permission_classes = [IsAuthenticated]
+    search_fields = ['name', 'text_id']
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return UserGroupDetailSerializer
+        return UserGroupSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def add_member(self, request, pk=None):
+        group = self.get_object()
+        user_id = request.data.get('user_id')
+        group.members.add(user_id)
+        return Response({'success': True, 'message': 'Member added'})
+
+    @action(detail=True, methods=['post'])
+    def remove_member(self, request, pk=None):
+        group = self.get_object()
+        user_id = request.data.get('user_id')
+        group.members.remove(user_id)
+        return Response({'success': True, 'message': 'Member removed'})
+
+
+# --- Agent Types & Permissions ---
+
+class AgentTypeViewSet(viewsets.ModelViewSet):
+    queryset = AgentType.objects.all()
+    permission_classes = [IsAuthenticated]
+    search_fields = ['name', 'text_id']
+
+    def get_serializer_class(self):
+        if self.action == 'retrieve':
+            return AgentTypeSerializer
+        return AgentTypeListSerializer
+
+    @action(detail=True, methods=['post'])
+    def assign_role(self, request, pk=None):
+        agent_type = self.get_object()
+        role_id = request.data.get('role_id')
+        if not role_id:
+            return Response({'error': 'role_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        AgentRole.objects.get_or_create(agent_type=agent_type, role_id=role_id)
+        return Response({'success': True, 'message': 'Role assigned to agent', 'data': AgentTypeSerializer(agent_type).data})
+
+    @action(detail=True, methods=['post'])
+    def remove_role(self, request, pk=None):
+        agent_type = self.get_object()
+        role_id = request.data.get('role_id')
+        AgentRole.objects.filter(agent_type=agent_type, role_id=role_id).delete()
+        return Response({'success': True, 'message': 'Role removed from agent', 'data': AgentTypeSerializer(agent_type).data})
+
+    @action(detail=True, methods=['post'])
+    def add_permission(self, request, pk=None):
+        agent_type = self.get_object()
+        serializer = AgentPermissionSerializer(data={**request.data, 'agent_type': str(agent_type.id)})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({'success': True, 'message': 'Permission added', 'data': AgentTypeSerializer(agent_type).data})
+
+    @action(detail=True, methods=['post'])
+    def remove_permission(self, request, pk=None):
+        permission_id = request.data.get('permission_id')
+        AgentPermission.objects.filter(id=permission_id, agent_type_id=pk).delete()
+        agent_type = self.get_object()
+        return Response({'success': True, 'message': 'Permission removed', 'data': AgentTypeSerializer(agent_type).data})
+
+
+# --- Audit Logs ---
+
