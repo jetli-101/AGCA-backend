@@ -124,3 +124,42 @@ def run_signal_detector(agent, task):
     return {'businesses_scanned': businesses.count(), 'signals_created': signals_created}
 
 
+@register_runner('email optimizer')
+def run_email_crafter(agent, task):
+    input_data = task.input_data or {}
+    lead_id = input_data.get('lead_id')
+
+    if lead_id:
+        from leads.models import Lead
+        try:
+            lead = Lead.objects.get(id=lead_id)
+        except Lead.DoesNotExist:
+            return {'error': 'Lead not found'}
+
+        prompt = (
+            f'Write a professional outreach email for:\n'
+            f'Name: {lead.first_name} {lead.last_name}\n'
+            f'Company: {lead.company_name}\nIndustry: {lead.industry}\n'
+            f'Country: {lead.country}\nScore: {lead.score}\n\n'
+            f'From: SmoothSurf Technologies — we build digital solutions (websites, apps, AI, automation).\n'
+            f'Make it personal, warm, and reference their specific industry needs.'
+        )
+    else:
+        prompt = input_data.get('prompt', 'Write a general outreach email for a potential technology services client.')
+
+    email_content = call_ollama(
+        prompt,
+        system_prompt='You are an expert sales copywriter for a tech company called SmoothSurf Technologies. Write concise, compelling outreach emails.'
+    )
+
+    to_email = input_data.get('to_email')
+    if to_email and email_content:
+        lines = email_content.split('\n')
+        subject = lines[0].replace('Subject:', '').strip() if lines[0].lower().startswith('subject') else f'SmoothSurf Technologies — Growing Your Business'
+        body = '\n'.join(lines[1:]).strip() if len(lines) > 1 else email_content
+        send_result = send_email(to_email, subject, body)
+        return {'email': email_content, 'sent': send_result.get('status') == 'success', 'send_result': send_result}
+
+    return {'email': email_content, 'sent': False}
+
+
