@@ -159,3 +159,46 @@ class DealViewSet(viewsets.ModelViewSet):
             .order_by('month')
         )
 
+        return Response({
+            'total': total,
+            'total_value': total_value,
+            'weighted_value': weighted,
+            'avg_value': round(avg_value, 2),
+            'won': won,
+            'lost': lost,
+            'open_count': open_count,
+            'open_value': open_value,
+            'win_rate': win_rate,
+            'overdue': overdue,
+            'by_stage': [
+                {
+                    'stage': s['stage__name'],
+                    'color': s['stage__color'],
+                    'count': s['count'],
+                    'total': float(s['total'] or 0),
+                }
+                for s in by_stage
+            ],
+            'by_priority': [
+                {'priority': p['priority'], 'count': p['count'], 'total': float(p['total'] or 0)}
+                for p in by_priority
+            ],
+            'by_month': [
+                {'month': m['month'].strftime('%Y-%m'), 'count': m['count'], 'total': float(m['total'] or 0)}
+                for m in by_month
+            ],
+        })
+
+    @action(detail=False, methods=['get'])
+    def board(self, request):
+        stages = PipelineStage.objects.filter(is_active=True)
+        result = []
+        for stage in stages:
+            deals = Deal.objects.filter(stage=stage).select_related('lead', 'company', 'owner')
+            result.append({
+                'stage': PipelineStageSerializer(stage).data,
+                'deals': DealListSerializer(deals, many=True).data,
+            })
+        return Response(result)
+
+
