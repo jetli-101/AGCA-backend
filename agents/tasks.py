@@ -168,3 +168,58 @@ def run_followup_cycle():
     return {'task_id': str(task.id)}
 
 
+@shared_task
+def ai_boss_orchestrate():
+    """
+    AI Boss — central orchestrator.
+    Runs periodically to decide which agents should work on what.
+    """
+    from agents.models import AgentInstance, AgentTask, AgentLog
+    from discovery.models import DiscoveredBusiness
+    from leads.models import Lead
+
+    logger.info('AI Boss orchestration cycle starting')
+
+    results = {
+        'discovery': False,
+        'analysis': False,
+        'signals': False,
+        'qualification': False,
+        'followups': False,
+    }
+
+    # 1. Discovery — if fewer than 20 new businesses this week
+    recent_discoveries = DiscoveredBusiness.objects.filter(
+        created_at__gte=timezone.now() - timezone.timedelta(days=7)
+    ).count()
+    if recent_discoveries < 20:
+        run_discovery_cycle.delay()
+        results['discovery'] = True
+
+    # 2. Website analysis — if unanalysed businesses exist
+    unanalysed = DiscoveredBusiness.objects.filter(
+        has_website=True, website__gt=''
+    ).exclude(website_quality='good').count()
+    if unanalysed > 0:
+        run_website_analysis_cycle.delay()
+        results['analysis'] = True
+
+    # 3. Signal detection — if businesses without recent signals
+    run_signal_detection_cycle.delay()
+    results['signals'] = True
+
+    # 4. Lead qualification — if unscored leads exist
+    unscored = Lead.objects.filter(score__lte=0, status='new').count()
+    if unscored > 0:
+        run_lead_qualification_cycle.delay()
+        results['qualification'] = True
+
+    # 5. Follow-up management
+    from outreach.models import FollowUp
+    overdue = FollowUp.objects.filter(status='pending', due_date__lt=timezone.now()).count()
+    if overdue > 0:
+        run_followup_cycle.delay()
+        results['followups'] = True
+
+    logger.info(f'AI Boss orchestration complete: {results}')
+    return results
