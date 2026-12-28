@@ -238,3 +238,59 @@ class Command(BaseCommand):
             AgentType.objects.update_or_create(text_id=a['text_id'], defaults=a)
         self.stdout.write(f'  Agent types: {len(agents)}')
 
+    def seed_agent_permissions(self):
+        permissions_map = {
+            "business_discovery": [
+                ("search_businesses", "*", False, "Search for businesses via configured providers"),
+                ("create_lead", "leads", False, "Create new lead records from discoveries"),
+                ("read_config", "settings", False, "Read target countries, industries, discovery settings"),
+            ],
+            "website_intelligence": [
+                ("inspect_website", "*", False, "Analyse publicly accessible websites"),
+                ("update_lead", "leads", False, "Update lead records with website analysis"),
+                ("read_lead", "leads", False, "Read lead data for website inspection"),
+            ],
+            "opportunity_intelligence": [
+                ("read_lead", "leads", False, "Read lead and company data"),
+                ("update_lead", "leads", False, "Attach opportunity analysis to leads"),
+            ],
+            "buying_intent": [
+                ("search_signals", "*", False, "Search for public buying intent signals"),
+                ("update_lead", "leads", False, "Attach buying signals to leads"),
+            ],
+            "decision_maker_research": [
+                ("search_contacts", "*", False, "Research public business contacts"),
+                ("create_contact", "contacts", False, "Create contact records"),
+                ("update_lead", "leads", False, "Link contacts to leads"),
+            ],
+            "lead_qualification": [
+                ("read_lead", "leads", False, "Read all lead data for scoring"),
+                ("update_lead", "leads", False, "Update qualification scores"),
+            ],
+            "competitor_intelligence": [
+                ("search_competitors", "*", False, "Research competing agencies"),
+                ("create_competitor", "competitors", False, "Create competitor records"),
+                ("read_competitor", "competitors", False, "Read competitor data"),
+            ],
+            "sales_research": [
+                ("read_lead", "leads", False, "Read lead data for reports"),
+                ("create_report", "reports", False, "Generate research reports"),
+            ],
+            "outreach_generation": [
+                ("read_lead", "leads", False, "Read lead data for personalisation"),
+                ("create_outreach", "outreach", True, "Create outreach drafts (requires approval)"),
+            ],
+            "follow_up_recommendation": [
+                ("read_lead", "leads", False, "Read lead and outreach history"),
+                ("create_follow_up", "outreach", False, "Create follow-up recommendations"),
+            ],
+            "proposal_generation": [
+                ("read_lead", "leads", False, "Read lead data for proposals"),
+                ("create_proposal", "proposals", True, "Generate proposals (requires approval)"),
+            ],
+            "reporting_analytics": [
+                ("read_all", "*", False, "Read all system data for reporting"),
+                ("create_report", "reports", False, "Generate analytics reports"),
+            ],
+        }
+
