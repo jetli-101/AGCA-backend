@@ -298,3 +298,82 @@ def voice_chat(request):
     return Response({'response': response_text})
 
 
+@api_view(['POST'])
+@perm_classes([IsAuthenticated])
+def trigger_ai_boss(request):
+    from .tasks import ai_boss_orchestrate
+    ai_boss_orchestrate.delay()
+    AuditLog.log(
+        user=request.user, action_type='create', entity_name='AIBoss',
+        entity_id='orchestrate', description='Manually triggered AI Boss orchestration',
+        request=request,
+    )
+    return Response({'status': 'queued', 'message': 'AI Boss orchestration triggered'})
+
+
+@api_view(['POST'])
+@perm_classes([IsAuthenticated])
+def trigger_cycle(request, cycle_name):
+    from . import tasks as agent_tasks
+
+    cycle_map = {
+        'discovery': agent_tasks.run_discovery_cycle,
+        'analysis': agent_tasks.run_website_analysis_cycle,
+        'signals': agent_tasks.run_signal_detection_cycle,
+        'qualification': agent_tasks.run_lead_qualification_cycle,
+        'followups': agent_tasks.run_followup_cycle,
+    }
+
+    task_func = cycle_map.get(cycle_name)
+    if not task_func:
+        return Response(
+            {'error': f'Unknown cycle: {cycle_name}', 'available': list(cycle_map.keys())},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    task_func.delay()
+    AuditLog.log(
+        user=request.user, action_type='create', entity_name='AgentCycle',
+        entity_id=cycle_name, description=f'Manually triggered {cycle_name} cycle',
+        request=request,
+    )
+    return Response({'status': 'queued', 'cycle': cycle_name})
+
+
+@api_view(['GET'])
+@perm_classes([IsAuthenticated])
+def system_health(request):
+    agents = AgentInstance.objects.all()
+    total = agents.count()
+    running = agents.filter(status='running').count()
+    errored = agents.filter(status='error').count()
+    idle = agents.filter(status='idle').count()
+
+    pending_tasks = AgentTask.objects.filter(status='pending').count()
+    in_progress_tasks = AgentTask.objects.filter(status='in_progress').count()
+
+    recent_errors = list(
+        AgentLog.objects.filter(level='error')
+        .order_by('-created_at')[:5]
+        .values('agent__name', 'message', 'created_at')
+    )
+
+    ollama_ok = check_ollama_available()
+
+    return Response({
+        'agents': {
+            'total': total,
+            'running': running,
+            'idle': idle,
+            'errored': errored,
+        },
+        'tasks': {
+            'pending': pending_tasks,
+            'in_progress': in_progress_tasks,
+        },
+        'services': {
+            'ollama': ollama_ok,
+            'redis': True,
+        },
+        'recent_errors': recent_errors,
+    })
