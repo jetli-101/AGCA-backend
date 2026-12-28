@@ -60,3 +60,84 @@ class Module(UUIDModel):
         return f"{self.name} ({self.text_id})"
 
 
+class Role(UUIDModel):
+    name = models.CharField(max_length=255)
+    text_id = models.CharField(max_length=255, unique=True)
+    description = models.CharField(max_length=500, blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        'User', null=True, blank=True, on_delete=models.SET_NULL, related_name='roles_created'
+    )
+    updated_by = models.ForeignKey(
+        'User', null=True, blank=True, on_delete=models.SET_NULL, related_name='roles_updated'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'roles'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class ModuleRoleAuthorization(UUIDModel):
+    subject = models.CharField(max_length=255)
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name='authorizations')
+    scopes = models.JSONField(default=list)
+    actions = models.JSONField(default=list, blank=True)
+    is_granted = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'module_role_authorizations'
+        unique_together = [['subject', 'role']]
+        ordering = ['subject']
+
+    def __str__(self):
+        return f"{self.role.name} -> {self.subject}"
+
+
+class User(AbstractUser):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    email = models.EmailField(unique=True)
+    phone = models.CharField(max_length=20, blank=True, null=True)
+    avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
+    is_active = models.BooleanField(default=True)
+
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username']
+
+    class Meta:
+        db_table = 'users'
+
+    def __str__(self):
+        return self.email
+
+    @property
+    def full_name(self):
+        return f"{self.first_name} {self.last_name}".strip() or self.email
+
+
+class UserRole(UUIDModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user_roles')
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name='role_users')
+    created_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='user_roles_created'
+    )
+    updated_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL, related_name='user_roles_updated'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'user_roles'
+        unique_together = [['user', 'role']]
+
+    def __str__(self):
+        return f"{self.user.email} -> {self.role.name}"
+
+
