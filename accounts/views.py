@@ -283,3 +283,66 @@ class RoleViewSet(viewsets.ModelViewSet):
 
 # --- Modules ---
 
+class ModuleViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated]
+    search_fields = ['name', 'text_id']
+    pagination_class = None
+
+    def get_queryset(self):
+        return Module.objects.all().order_by('order_no')
+
+    def get_serializer_class(self):
+        if self.action == 'tree':
+            return ModuleSerializer
+        return ModuleFlatSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+    @action(detail=False, methods=['get'])
+    def tree(self, request):
+        queryset = Module.objects.filter(parent__isnull=True, is_active=True).order_by('order_no')
+        serializer = ModuleSerializer(queryset, many=True)
+        return Response({'success': True, 'data': serializer.data})
+
+    @action(detail=False, methods=['get'])
+    def flat(self, request):
+        queryset = Module.objects.filter(is_active=True).order_by('order_no')
+        serializer = ModuleFlatSerializer(queryset, many=True)
+        return Response({'success': True, 'data': serializer.data})
+
+
+# --- RBAC Authorizations ---
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_user_authorized_modules(request):
+    user = request.user
+    role_ids = UserRole.objects.filter(user=user).values_list('role_id', flat=True)
+    authorized_subjects = ModuleRoleAuthorization.objects.filter(
+        role_id__in=role_ids, is_granted=True
+    ).values_list('subject', flat=True).distinct()
+    modules = Module.objects.filter(
+        Q(text_id__in=authorized_subjects) | Q(parent__text_id__in=authorized_subjects),
+        is_active=True
+    ).order_by('order_no')
+    root_modules = [m for m in modules if m.parent_id is None]
+    serializer = ModuleSerializer(root_modules, many=True)
+    return Response({'success': True, 'data': serializer.data})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def get_user_authorizations(request):
+    user = request.user
+    role_ids = UserRole.objects.filter(user=user).values_list('role_id', flat=True)
+    authorizations = ModuleRoleAuthorization.objects.filter(
+        role_id__in=role_ids, is_granted=True
+    ).select_related('role')
+    serializer = ModuleRoleAuthorizationSerializer(authorizations, many=True)
+    return Response({'success': True, 'data': serializer.data})
+
+
