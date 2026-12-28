@@ -56,3 +56,52 @@ class DiscoveredBusinessViewSet(viewsets.ModelViewSet):
         )
         instance.delete()
 
+    @action(detail=False, methods=['get'])
+    def stats(self, request):
+        businesses = DiscoveredBusiness.objects.all()
+        total = businesses.count()
+        new = businesses.filter(status='new').count()
+        qualified = businesses.filter(status='qualified').count()
+        converted = businesses.filter(status='converted').count()
+        avg_score = businesses.aggregate(avg=Avg('opportunity_score'))['avg'] or 0
+
+        by_country = list(
+            businesses.values('country')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        by_industry = list(
+            businesses.values('industry')
+            .annotate(count=Count('id'))
+            .order_by('-count')[:10]
+        )
+        by_status = list(
+            businesses.values('status')
+            .annotate(count=Count('id'))
+            .order_by('status')
+        )
+
+        no_website = businesses.filter(has_website=False).count()
+        poor_website = businesses.filter(website_quality='poor').count()
+        social_only = businesses.filter(social_media_only=True).count()
+
+        total_signals = BuyingSignal.objects.count()
+        high_confidence = BuyingSignal.objects.filter(confidence='high').count()
+
+        return Response({
+            'total': total,
+            'new': new,
+            'qualified': qualified,
+            'converted': converted,
+            'avg_opportunity_score': round(avg_score, 1),
+            'no_website': no_website,
+            'poor_website': poor_website,
+            'social_only': social_only,
+            'total_signals': total_signals,
+            'high_confidence_signals': high_confidence,
+            'by_country': [{'country': c['country'], 'count': c['count']} for c in by_country],
+            'by_industry': [{'industry': i['industry'], 'count': i['count']} for i in by_industry],
+            'by_status': [{'status': s['status'], 'count': s['count']} for s in by_status],
+        })
+
+
