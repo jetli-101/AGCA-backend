@@ -1,3 +1,6 @@
+import secrets
+
+from decouple import config
 from django.core.management.base import BaseCommand
 from accounts.models import (
     ModuleType, Module, Role, ModuleRoleAuthorization,
@@ -318,8 +321,11 @@ class Command(BaseCommand):
             }
         )
         if created:
-            user.set_password('admin123')
+            password = config('ADMIN_PASSWORD', default='') or secrets.token_urlsafe(12)
+            user.set_password(password)
             user.save()
-            self.stdout.write('  Admin user created: admin@smoothsurf.com / admin123')
+            self.stdout.write('  Admin user created: admin@smoothsurf.com')
+            if not config('ADMIN_PASSWORD', default=''):
+                self.stdout.write(f'  Generated password (shown once): {password}')
         UserRole.objects.get_or_create(user=user, role=admin_role)
         self.stdout.write('  Admin user has SystemAdmin role')
