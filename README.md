@@ -45,7 +45,7 @@ OLLAMA_MODEL=llama3.2:3b
 
 Optional: `OLLAMA_BASE_URL`, `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`, `AT_VOICE_PHONE`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL`.
 
-Without `EMAIL_HOST_USER`, emails are saved to `sent_emails/` and not sent. Without Ollama, agents use template text.
+Without `EMAIL_HOST_USER`, emails are saved to `sent_emails/` and not sent. Without Ollama, agent tasks fail with a clear error; nothing is made up.
 
 ```bash
 python manage.py migrate
@@ -53,7 +53,27 @@ python manage.py seed_rbac
 python manage.py setup_schedules
 ```
 
-`seed_rbac` creates `admin@smoothsurf.com` with the password `admin123`. Change it before any real deployment.
+`seed_rbac` creates `admin@smoothsurf.com`. It uses `ADMIN_PASSWORD` if set, otherwise it prints a random password once.
+
+## Tests
+
+```bash
+python manage.py test
+```
+
+## Production
+
+In `.env` set `DEBUG=False`, `HTTPS_ONLY=True`, a long random `SECRET_KEY`, your domain in `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, and `AT_WEBHOOK_TOKEN`. Give Africa's Talking callback URLs ending in `?token=<that value>`.
+
+Run behind a reverse proxy that terminates HTTPS:
+
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+gunicorn config.wsgi --bind 127.0.0.1:8000 --workers 3
+celery -A config worker -l info
+celery -A config beat -l info   # exactly one
+```
 
 ## Run
 
