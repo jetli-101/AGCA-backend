@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
 from .models import (
     User, Role, UserRole, Module, ModuleType,
     ModuleRoleAuthorization, UserGroup, AgentType, AgentRole, AgentPermission,
@@ -23,7 +24,7 @@ class LoginSerializer(serializers.Serializer):
 
 class CreateUserSerializer(serializers.ModelSerializer):
     """Admin-only user creation — no self-registration."""
-    password = serializers.CharField(write_only=True, min_length=6)
+    password = serializers.CharField(write_only=True, validators=[validate_password])
     role_ids = serializers.ListField(child=serializers.UUIDField(), required=False, write_only=True)
 
     class Meta:
@@ -78,7 +79,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
 
 class ChangePasswordSerializer(serializers.Serializer):
-    new_password = serializers.CharField(write_only=True, min_length=6)
+    new_password = serializers.CharField(write_only=True, validators=[validate_password])
 
 
 # --- Roles ---
