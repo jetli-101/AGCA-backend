@@ -287,7 +287,7 @@ class RoleViewSet(viewsets.ModelViewSet):
 # --- Modules ---
 
 class ModuleViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSystemAdminOrReadOnly]
     search_fields = ['name', 'text_id']
     pagination_class = None
 
@@ -350,7 +350,7 @@ def get_user_authorizations(request):
 
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsSystemAdmin])
 def get_all_system_authorizations(request):
     role_id = request.query_params.get('role_id')
     if not role_id:
@@ -399,7 +399,7 @@ def get_all_system_authorizations(request):
 
 
 @api_view(['PATCH'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsSystemAdmin])
 def update_role_authorizations(request, role_id):
     data = request.data
     if 'text_id' in data:
