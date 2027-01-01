@@ -436,7 +436,7 @@ def update_role_authorizations(request, role_id):
 
 class UserGroupViewSet(viewsets.ModelViewSet):
     queryset = UserGroup.objects.all()
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSystemAdmin]
     search_fields = ['name', 'text_id']
 
     def get_serializer_class(self):
@@ -466,7 +466,7 @@ class UserGroupViewSet(viewsets.ModelViewSet):
 
 class AgentTypeViewSet(viewsets.ModelViewSet):
     queryset = AgentType.objects.all()
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSystemAdmin]
     search_fields = ['name', 'text_id']
 
     def get_serializer_class(self):
@@ -511,7 +511,7 @@ class AgentTypeViewSet(viewsets.ModelViewSet):
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.select_related('user').all()
     serializer_class = AuditLogSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSystemAdmin]
     search_fields = ['action_type', 'entity_name', 'description', 'user__email']
     filterset_fields = ['action_type', 'entity_name']
 
