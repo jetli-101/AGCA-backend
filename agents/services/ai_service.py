@@ -6,6 +6,10 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
+class AIUnavailable(Exception):
+    """Raised instead of inventing a result when the model cannot answer."""
+
+
 def call_ollama(prompt: str, system_prompt: str = '', model: str = None, temperature: float = 0.7) -> str:
     model = model or settings.OLLAMA_MODEL
     base_url = settings.OLLAMA_BASE_URL
@@ -29,9 +33,6 @@ def call_ollama(prompt: str, system_prompt: str = '', model: str = None, tempera
         response.raise_for_status()
         data = response.json()
         return data.get('message', {}).get('content', '')
-    except httpx.ConnectError:
-        logger.warning('Ollama not available, using fallback')
-        return _fallback_response(prompt, system_prompt)
     except Exception as e:
         logger.error(f'Ollama error: {e}')
         return _fallback_response(prompt, system_prompt)
