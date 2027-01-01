@@ -1,5 +1,8 @@
 import logging
-from django.http import HttpResponse
+from functools import wraps
+from django.conf import settings
+from django.http import HttpResponse, HttpResponseForbidden
+from django.utils.crypto import constant_time_compare
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from agents.models import AgentLog
@@ -7,8 +10,20 @@ from agents.models import AgentLog
 logger = logging.getLogger(__name__)
 
 
+def require_webhook_token(view):
+    """Africa's Talking does not sign callbacks, so the callback URL carries a secret ?token=."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        token = settings.AT_WEBHOOK_TOKEN
+        if not token or not constant_time_compare(request.GET.get('token', ''), token):
+            return HttpResponseForbidden()
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
 @csrf_exempt
 @require_POST
+@require_webhook_token
 def at_voice_callback(request):
     """Africa's Talking voice callback — handles incoming call events."""
     session_id = request.POST.get('sessionId', '')
@@ -39,6 +54,7 @@ def at_voice_callback(request):
 
 @csrf_exempt
 @require_POST
+@require_webhook_token
 def at_voice_event(request):
     """Africa's Talking voice event notification."""
     session_id = request.POST.get('sessionId', '')
@@ -51,6 +67,7 @@ def at_voice_event(request):
 
 @csrf_exempt
 @require_POST
+@require_webhook_token
 def at_sms_callback(request):
     """Africa's Talking SMS delivery callback."""
     msg_id = request.POST.get('id', '')
