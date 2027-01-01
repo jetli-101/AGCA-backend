@@ -243,7 +243,7 @@ class AgentLogViewSet(viewsets.ReadOnlyModelViewSet):
 @perm_classes([IsAuthenticated])
 def voice_chat(request):
     """Process voice input text and return AI response."""
-    from .services.ai_service import call_ollama
+    from .services.ai_service import AIUnavailable, call_ollama
     text = request.data.get('text', '').strip()
     if not text:
         return Response({'error': 'No text provided'}, status=status.HTTP_400_BAD_REQUEST)
@@ -294,7 +294,10 @@ def voice_chat(request):
     else:
         prompt = text
 
-    response_text = call_ollama(prompt, system_prompt)
+    try:
+        response_text = call_ollama(prompt, system_prompt)
+    except AIUnavailable as e:
+        return Response({'response': str(e)})
     return Response({'response': response_text})
 
 
