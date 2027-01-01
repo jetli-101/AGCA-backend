@@ -62,7 +62,8 @@ class Command(BaseCommand):
 
         try:
             from django.core.management import call_command
-            call_command('runserver', f'0.0.0.0:{port}')
+            # The auto-reloader would run this command twice and start duplicate workers.
+            call_command('runserver', f'0.0.0.0:{port}', use_reloader=False)
         finally:
             for p in procs:
                 try:
