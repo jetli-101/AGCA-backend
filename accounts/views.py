@@ -29,6 +29,7 @@ from .serializers import (
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LoginThrottle])
 def login_view(request):
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -61,7 +62,7 @@ def validate_token_view(request):
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by('-date_joined')
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSystemAdmin]
     filterset_fields = ['is_active']
     search_fields = ['email', 'first_name', 'last_name', 'username']
     ordering_fields = ['email', 'date_joined', 'first_name']
@@ -239,7 +240,7 @@ class UserViewSet(viewsets.ModelViewSet):
 
 class RoleViewSet(viewsets.ModelViewSet):
     queryset = Role.objects.all()
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsSystemAdmin]
     search_fields = ['name', 'text_id']
 
     def get_serializer_class(self):
